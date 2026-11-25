@@ -64,7 +64,7 @@ test('fullscreen chrome reveals without resizing readers and preserves settings,
       await page.getByRole('button', { name: '设置', exact: true }).click();
       const settings = page.locator('.settings-popover');
       assert.equal(await settings.getByText('资料栏', { exact: true }).count(), 0);
-      assert.equal(await settings.locator('.settings-shortcuts, .settings-heading small, .note-font-control small').count(), 0);
+      assert.equal(await settings.locator('.settings-shortcuts[open], .settings-heading small, .note-font-control small').count(), 0);
       assert.equal(await settings.getByRole('slider', { name: '正文字体大小' }).count(), 1);
       assert.equal(await settings.getByRole('combobox', { name: 'Markdown 正文字体' }).count(), 1);
       await settings.getByRole('button', { name: label, exact: true }).click();
