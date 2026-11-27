@@ -114,6 +114,7 @@ export function NotePane({ paneId, onActivate, findCommand, note, text, mode, se
   const handleSourceSelection = useCallback((selection: { from: number; to: number; left: number; top: number; width: number; height: number } | null) => {
     if (!pointerSelecting.current || !selection) setSourceSelection(selection);
   }, []);
+  const shouldMeasureSelection = useCallback(() => !pointerSelecting.current, []);
   const onJumpRef = useRef(onJump); onJumpRef.current = onJump;
   const scrollMemoryRef = useRef(scrollMemory); scrollMemoryRef.current = scrollMemory;
   const onScrollMemoryRef = useRef(onScrollMemory); onScrollMemoryRef.current = onScrollMemory;
@@ -296,9 +297,10 @@ export function NotePane({ paneId, onActivate, findCommand, note, text, mode, se
     }
   }, [findOpen, findJumpSeq, mode, activeMatch?.from, activeMatch?.to, sourceView, previewMap, findText, text]);
   const outlineSource = sharedDocument || sourceView;
+  const needHeadings = outline || mode === 'preview';
   const currentHeadings = useMemo(
-    () => (note?.path && outlineSource ? markdownOutline(outlineSource) : []),
-    [note?.path, outlineSource, revision, text],
+    () => (needHeadings && note?.path && outlineSource ? markdownOutline(outlineSource) : []),
+    [needHeadings, note?.path, outlineSource, revision, text],
   );
   const onCaretLine = useCallback((line: number) => {
     if (!outline || hidden || mode !== 'edit') return;
@@ -349,21 +351,44 @@ export function NotePane({ paneId, onActivate, findCommand, note, text, mode, se
     schedule();
     return () => { cancelAnimationFrame(frame); container.removeEventListener('scroll', scroll, true); resize.disconnect(); preview?.disconnect(); };
   }, [currentHeadings, hidden, mode, note?.path, onCaretLine, outline, sourceView, tab?.id]);
+  const refreshParagraphUnitsRef = useRef<() => void>(() => {});
   useEffect(() => {
     setSelectedUnits(0); setParagraphUnits(0);
+    let raf = 0;
+    let lastBlock: HTMLElement | null = null;
+    let lastText = '';
     const updateSelection = () => {
+      raf = 0;
+      if (pointerSelecting.current) return;
       const selection = window.getSelection();
       const element = host.current;
       if (!selection || !element || !selection.anchorNode || !element.contains(selection.anchorNode)) {
-        setParagraphUnits(0);
+        if (lastBlock !== null || lastText !== '') { lastBlock = null; lastText = ''; setParagraphUnits(0); }
         return;
       }
       const anchorElement = selection.anchorNode.nodeType === Node.ELEMENT_NODE ? selection.anchorNode as Element : selection.anchorNode.parentElement;
-      const block = anchorElement?.closest<HTMLElement>('p,h1,h2,h3,h4,h5,h6,li,blockquote,pre,td,th,.cm-line');
-      setParagraphUnits(block && element.contains(block) ? countTextUnits(block.textContent || '') : 0);
+      const block = anchorElement?.closest<HTMLElement>('p,h1,h2,h3,h4,h5,h6,li,blockquote,pre,td,th,.cm-line') || null;
+      if (!block || !element.contains(block)) {
+        if (lastBlock !== null || lastText !== '') { lastBlock = null; lastText = ''; setParagraphUnits(0); }
+        return;
+      }
+      const blockText = block.textContent || '';
+      if (block === lastBlock && blockText === lastText) return;
+      lastBlock = block;
+      lastText = blockText;
+      setParagraphUnits(countTextUnits(blockText));
     };
-    document.addEventListener('selectionchange', updateSelection);
-    return () => document.removeEventListener('selectionchange', updateSelection);
+    const scheduleUpdate = () => {
+      if (pointerSelecting.current) return;
+      if (!raf) raf = requestAnimationFrame(updateSelection);
+    };
+    refreshParagraphUnitsRef.current = scheduleUpdate;
+    document.addEventListener('selectionchange', scheduleUpdate);
+    return () => {
+      cancelAnimationFrame(raf);
+      if (refreshParagraphUnitsRef.current === scheduleUpdate) refreshParagraphUnitsRef.current = () => {};
+      document.removeEventListener('selectionchange', scheduleUpdate);
+    };
   }, [note?.path, mode]);
   useEffect(() => {
     if (mode !== 'edit' || hidden) setSourceSelection(null);
@@ -415,6 +440,7 @@ export function NotePane({ paneId, onActivate, findCommand, note, text, mode, se
         if (!pointerSelecting.current || generation !== selectionGeneration.current) return;
         pointerSelecting.current = false;
         selectionPointerId.current = null;
+        refreshParagraphUnitsRef.current();
         const selection = sourceView.state.selection.main;
         if (!sourceView.hasFocus || selection.empty) { setSourceSelection(null); return; }
         const start = sourceView.coordsAtPos(selection.from), end = sourceView.coordsAtPos(selection.to);
@@ -584,7 +610,7 @@ export function NotePane({ paneId, onActivate, findCommand, note, text, mode, se
       {imageMessage && <button aria-label="关闭编辑提示" onClick={() => setImageMessage('')}>×</button>}
     </div>}
     <div className="note-body" ref={host} onContextMenu={mode === 'edit' ? openClipboardMenu : undefined}>
-      {!note ? <div className="empty-state"><FileText size={28}/><p>打开或新建 Markdown 笔记</p><small>编辑后自动保存</small></div> : <div className="note-content"><div className="note-editor-surface" style={{ display: mode === 'preview' ? 'none' : 'flex' }}><MarkdownSourceEditor notePath={note.path} onView={setSourceView} onSelectionChange={handleSourceSelection} onCaretLine={onCaretLine} onMessage={setImageMessage} sharedDocument={sharedDocument!} tab={tab!}/></div>{mode === 'preview' && <MarkdownPreview notePath={note.path} text={text} headings={currentHeadings} onJump={stableJump} onToggleTask={toggleTask} onOpenLink={openMarkdownLink}/>}</div>}
+      {!note ? <div className="empty-state"><FileText size={28}/><p>打开或新建 Markdown 笔记</p><small>编辑后自动保存</small></div> : <div className="note-content"><div className="note-editor-surface" style={{ display: mode === 'preview' ? 'none' : 'flex' }}><MarkdownSourceEditor notePath={note.path} onView={setSourceView} onSelectionChange={handleSourceSelection} shouldMeasureSelection={shouldMeasureSelection} onCaretLine={onCaretLine} onMessage={setImageMessage} sharedDocument={sharedDocument!} tab={tab!}/></div>{mode === 'preview' && <MarkdownPreview notePath={note.path} text={text} headings={currentHeadings} onJump={stableJump} onToggleTask={toggleTask} onOpenLink={openMarkdownLink}/>}</div>}
       <OutlinePanel open={outline} label="Markdown 大纲" emptyText="使用标题组织笔记后，目录会出现在这里。"
         onClose={() => setOutline(false)}
         returnFocus={() => document.querySelector(`[data-note-controls="${paneId}"] [data-outline-toggle]`) || host.current?.querySelector('[data-outline-toggle]') || null}

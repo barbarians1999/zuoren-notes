@@ -6,12 +6,14 @@ import type { PdfExcerptContext } from './readers/pdfRegionAction';
 import { NoteWorkspace, type NoteGroupId } from './workspace/noteWorkspace';
 import { requestNoteRefresh } from './workspace/noteRefresh';
 import { useFileMoveUi } from './workspace/fileMoveUi';
+import { FolderSwitcher } from './workspace/FolderSwitcher';
+import { folderBaseName, mergeFolderRoot, removeFolderRoot, rememberRootDirectory, resolveRootDirectory, remapFolderRoots } from './workspace/folderRoots.cjs';
 import { NoteGroupPane } from './workspace/NoteGroupPane';
 import { ConflictDialog, UnsavedDialog, ReaderUnsavedDialog, TrashConfirmation } from './workspace/DocumentDialogs';
 import { reader, NOTE_BODY_FONTS, type Layout, type ThemePreference, type NoteBodyFont, type ActivePdf, type ActiveEpub, type FileContextMenu, type InlineEntryEdit, type FindCommand } from './readerContext';
 import React, { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ArrowLeft, ChevronRight, Copy, FileText, Folder, FolderOpen, FolderPlus, Maximize2, Minimize2, Minus, Monitor, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings2, Square, X } from 'lucide-react';
+import { ChevronRight, Copy, FileText, Folder, FolderOpen, FolderPlus, Maximize2, Minimize2, Minus, Monitor, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings2, Square, X } from 'lucide-react';
 import { diagnostics } from './diagnostics.cjs';
 import { LatestRequest } from './asyncRequest.cjs';
 import { SessionWriter } from './sessionWriter.cjs';
@@ -20,6 +22,7 @@ import type { DirectoryListing, EpubAnchor, EpubAnnotation, MarkdownScrollMemory
 import { encodeReaderAnchor, formatEpubAnchor, isEpubAnchor } from './readerAnchor.cjs';
 import { upsertScrollMemory } from './sessionState.cjs';
 import { MutationBarrier, remapDescendantPath, sameOrDescendantPath } from './fileOperations.cjs';
+import { filePathKey } from './pathIdentity.cjs';
 
 import { THEMES, parseThemePreference, resolveTheme, themeVariables, type ThemeName } from './appearanceTheme.cjs';
 import './styles.css';
@@ -138,11 +141,16 @@ function App() {
   useLayoutMotion(panesRef, layout, sessionReady, motionReduced, layoutMotionRequested);
   useSegmentedPillMotion(layoutTabsRef, layout, sessionReady, motionReduced);
   const [root, setRootState] = useState('');
+  const [roots, setRoots] = useState<string[]>([]);
+  const [rootDirectories, setRootDirectories] = useState<Record<string, string>>({});
+  const rootDirectoriesRef = useRef<Record<string, string>>({});
+  const settingsLoadedRef = useRef(false);
   const [files, setFiles] = useState<WorkspaceFile[]>([]);
   const [directory, setDirectory] = useState<DirectoryListing | null>(null);
   const [directoryMotion, setDirectoryMotion] = useState<{ sequence: number; direction: 'enter' | 'exit'; active: boolean } | null>(null);
   const directoryMotionSequence = useRef(0);
   const [query, setQueryState] = useState('');
+  const [searchScope, setSearchScope] = useState<'current' | 'all'>('current');
   const [results, setResults] = useState<SearchResult[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchedQuery, setSearchedQuery] = useState('');
@@ -302,8 +310,17 @@ function App() {
         if (motionDirection) setDirectoryMotion({ sequence: ++directoryMotionSequence.current, direction: motionDirection, active: true });
         else setDirectoryMotion(current => current ? { ...current, active: false } : null);
         setDirectory(listing);
+        const nextDirs = rememberRootDirectory(rootDirectoriesRef.current, workspaceRoot, listing.directory);
+        if (resolveRootDirectory(rootDirectoriesRef.current, workspaceRoot) !== resolveRootDirectory(nextDirs, workspaceRoot)
+          || Object.keys(nextDirs).length !== Object.keys(rootDirectoriesRef.current).length) {
+          rootDirectoriesRef.current = nextDirs;
+          setRootDirectories(nextDirs);
+          if (settingsLoadedRef.current) void reader().updateSettings({ rootDirectories: nextDirs }).catch(() => {});
+        }
+        return true;
       }
-    } catch (error) { if (current()) throw error; }
+      return false;
+    } catch (error) { if (current()) throw error; return false; }
   }, []);
 
   useEffect(() => {
@@ -347,6 +364,12 @@ function App() {
         sessionRecovery.current.seed(settings.session);
         if (settings.warning) warn(settings.warning);
         const session = !launch.root && !launch.files.length ? settings.session : null;
+        const initialRoots = launch.root ? mergeFolderRoot(settings.roots || [], launch.root) : (settings.roots || []);
+        const initialRootDirs = settings.rootDirectories || {};
+        setRoots(initialRoots);
+        rootDirectoriesRef.current = initialRootDirs;
+        setRootDirectories(initialRootDirs);
+        settingsLoadedRef.current = true;
         const savedRoot = session?.root || settings.roots?.[0] || '';
         const shouldWarmPdf = launch.files[0]?.type === 'pdf' || (!launch.root && !launch.files.length && !!settings.session?.activePdf);
         const shouldWarmEpub = launch.files[0]?.type === 'epub' || (!launch.root && !launch.files.length && !!settings.session?.activeEpub);
@@ -354,15 +377,15 @@ function App() {
         if (shouldWarmEpub) void loadEpubPane().catch(() => {});
         const loadSavedRoot = async () => {
           if (!savedRoot) return false;
-          const currentDirectory = session?.currentDirectory || savedRoot;
+          const currentDirectory = session?.currentDirectory || resolveRootDirectory(initialRootDirs, savedRoot);
           try {
             await loadDirectory(savedRoot, currentDirectory);
-            setRoot(savedRoot);
+            setRootState(savedRoot);
             return true;
           } catch {
             try {
               await loadDirectory(savedRoot, savedRoot);
-              setRoot(savedRoot);
+              setRootState(savedRoot);
               if (currentDirectory !== savedRoot) warn('上次打开的文件夹已失效，已回到资料根目录');
               return true;
             } catch {
@@ -436,6 +459,7 @@ function App() {
     return reader().onOpenLaunchItems(items => {
       opening = opening.then(async () => {
         if (items.root) {
+          setRoots(previous => mergeFolderRoot(previous, items.root!));
           setRoot(items.root); setFiles(items.files); setResults([]); setQuery('');
           await loadDirectory(items.root, items.root);
         } else if (items.files.length) {
@@ -563,9 +587,89 @@ function App() {
     }
     if (request === openSequence.current) { setPendingReaderSave(null); layoutMotionRequested.current = true; setLayout(next); setActiveSurface(next === 'read' ? 'reader' : 'note'); }
   }
+  async function switchWorkspaceRoot(nextRoot: string) {
+    if (!nextRoot) return;
+    if (filePathKey(nextRoot) === filePathKey(root)) {
+      try { await loadDirectory(root, directory?.directory || root); }
+      catch (error) { setMessage(`刷新目录失败：${error instanceof Error ? error.message : String(error)}`); }
+      return;
+    }
+    const targetDir = resolveRootDirectory(rootDirectoriesRef.current, nextRoot);
+    try {
+      const applied = await loadDirectory(nextRoot, targetDir);
+      if (!applied) return;
+      setRootState(nextRoot);
+      searchRequest.current.invalidate();
+      if (searchScope === 'current') { setResults([]); setSearchedQuery(''); }
+    } catch {
+      if (targetDir !== nextRoot) {
+        try {
+          const applied = await loadDirectory(nextRoot, nextRoot);
+          if (!applied) return;
+          setRootState(nextRoot);
+          searchRequest.current.invalidate();
+          if (searchScope === 'current') { setResults([]); setSearchedQuery(''); }
+          setMessage('上次浏览的子文件夹已失效，已回到根目录');
+          return;
+        } catch { /* fall through */ }
+      }
+      setMessage('无法打开该文件夹，可能已被移动或删除');
+    }
+  }
   async function openWorkspace() {
     const selected = await reader().chooseWorkspace();
-    if (selected) { setRoot(selected.path); setFiles(selected.files); setResults([]); setQuery(''); await loadDirectory(selected.path, selected.path); }
+    if (!selected) return;
+    setRoots(previous => selected.roots?.length ? selected.roots : mergeFolderRoot(previous, selected.path));
+    setFiles(selected.files);
+    setResults([]);
+    setQuery('');
+    const targetDir = resolveRootDirectory(rootDirectoriesRef.current, selected.path);
+    try {
+      const applied = await loadDirectory(selected.path, targetDir);
+      if (applied) setRootState(selected.path);
+    } catch {
+      const applied = await loadDirectory(selected.path, selected.path);
+      if (applied) setRootState(selected.path);
+    }
+  }
+  async function removeWorkspaceRoot(targetRoot: string) {
+    const preserveFiles = [...new Set([
+      ...[...workspace.documents.values()].map(doc => doc.note.path),
+      activePdf?.path,
+      activeEpub?.path,
+    ].filter((item): item is string => typeof item === 'string' && item.length > 0))];
+    try {
+      const updated = await reader().removeWorkspaceRoot({ root: targetRoot, preserveFiles });
+      const { nextActiveRoot } = removeFolderRoot(roots, root, targetRoot);
+      const nextRoots = updated.roots || [];
+      const nextDirs = updated.rootDirectories || {};
+      setRoots(nextRoots);
+      rootDirectoriesRef.current = nextDirs;
+      setRootDirectories(nextDirs);
+      if (nextRoots.length < 2) setSearchScope('current');
+      if (filePathKey(targetRoot) === filePathKey(root)) {
+        const fallback = nextActiveRoot && nextRoots.some(item => filePathKey(item) === filePathKey(nextActiveRoot))
+          ? nextActiveRoot
+          : (nextRoots[0] || '');
+        if (fallback) {
+          await switchWorkspaceRoot(fallback);
+        } else {
+          setRoot('');
+          setDirectory(null);
+          setResults([]);
+          setSearchedQuery('');
+          const latest = await reader().getSettings().catch(() => null);
+          if (latest?.recentFiles?.length) {
+            setFiles(latest.recentFiles.map(file => ({ path: file, name: file.split(/[\\/]/).pop() || file, relative: file, type: /\.pdf$/i.test(file) ? 'pdf' : /\.epub$/i.test(file) ? 'epub' : 'md' })));
+          } else {
+            setFiles([]);
+          }
+        }
+      }
+      setMessage(`已从列表移除“${folderBaseName(targetRoot)}”（硬盘原文件未删除）`);
+    } catch (error) {
+      setMessage(`移除文件夹失败：${error instanceof Error ? error.message : String(error)}`);
+    }
   }
   function beginInline(kind: 'note' | 'folder', parentPath = directory?.directory || root) {
     if (kind === 'note') newNoteGroup.current = workspace.activeGroup;
@@ -586,6 +690,9 @@ function App() {
         relative: sameOrDescendantPath(next, root) ? next.slice(root.length).replace(/^[\\/]+/, '') : next };
     }));
     setDirectory(value => value && sameOrDescendantPath(value.directory, oldPath) ? { ...value, directory: remap(value.directory), parent: value.parent ? remap(value.parent) : null, breadcrumbs: value.breadcrumbs.map(item => ({ ...item, path: remap(item.path) })) } : value);
+    const remapped = remapFolderRoots(roots, rootDirectoriesRef.current, oldPath, newPath);
+    rootDirectoriesRef.current = remapped.rootDirectories;
+    setRootDirectories(remapped.rootDirectories);
     setScrollMemory(items => items.map(item => sameOrDescendantPath(item.path, oldPath) ? { ...item, path: remap(item.path) } : item));
   }
   async function commitInline() {
@@ -656,14 +763,17 @@ function App() {
     try { releaseMutationBarrier(file.path); const tab = await sessionRecovery.current.open(workspace, file.path, group, true); if (tab && request === openSequence.current) setLayout(alongsideReader ? 'split' : 'note'); }
     catch (error) { setMessage(`无法在右栏打开：${String(error)}`); }
   }
-  async function runSearch(searchTerm = query) {
+  async function runSearch(searchTerm = query, scope = searchScope) {
     if (searchTimerRef.current !== null) { window.clearTimeout(searchTimerRef.current); searchTimerRef.current = null; }
     const trimmed = searchTerm.trim();
     const current = searchRequest.current.begin();
-    if (!root || !trimmed) { setResults([]); setSearchLoading(false); setSearchedQuery(''); return; }
+    const searchAll = scope === 'all' && roots.length >= 2;
+    if ((!root && !searchAll) || !trimmed) { setResults([]); setSearchLoading(false); setSearchedQuery(''); return; }
     setSearchLoading(true);
     try {
-      const nextResults = await reader().search({ root, query: searchTerm });
+      const nextResults = searchAll
+        ? await reader().search({ roots, query: searchTerm })
+        : await reader().search({ root, query: searchTerm });
       if (current()) { setResults(nextResults); setSearchedQuery(trimmed); }
     } catch (error) {
       if (current()) setMessage(`搜索失败：${error instanceof Error ? error.message : String(error)}`);
@@ -683,15 +793,16 @@ function App() {
   const runSearchRef = useRef(runSearch);
   runSearchRef.current = runSearch;
   useEffect(() => {
-    if (!root || !query.trim()) return;
+    const searchAll = searchScope === 'all' && roots.length >= 2;
+    if ((!root && !searchAll) || !query.trim()) return;
     searchTimerRef.current = window.setTimeout(() => {
       searchTimerRef.current = null;
-      void runSearchRef.current(query);
+      void runSearchRef.current(query, searchScope);
     }, 240);
     return () => {
       if (searchTimerRef.current !== null) { window.clearTimeout(searchTimerRef.current); searchTimerRef.current = null; }
     };
-  }, [root, query]);
+  }, [root, query, searchScope, roots]);
   const onPdfTextAction: PdfTextActionHandler = async (selection, action) => {
     const pdf = readerSession.currentPdf();
     const sessionGeneration = readerSession.currentGeneration();
@@ -862,7 +973,7 @@ function App() {
 
   const fileMoveUi = useFileMoveUi({ root, directory, workspace, readers: readerSession, barrier: mutationBarrier.current,
     blocked: settingsOpen || !!modalConflict || !!workspace.pendingClose || !!pendingReaderSave || !!inlineEntryEdit || closing || readerClosing,
-    persistSession: () => saveSessionNow(true), remap: remapWorkspacePath, reload: () => loadDirectory(root, directory?.directory || root), message: setMessage });
+    persistSession: () => saveSessionNow(true), remap: remapWorkspacePath, reload: async () => { await loadDirectory(root, directory?.directory || root); }, message: setMessage });
   const visibleRecent = useMemo(() => query ? files.filter(file => file.name.toLocaleLowerCase().includes(query.toLocaleLowerCase())) : files, [files, query]);
   const visibleDirectory = useMemo(() => {
     const entries = directory?.entries || [];
@@ -970,14 +1081,31 @@ function App() {
       {sidebarMotion.present && <aside ref={sidebarMotion.ref} className="sidebar" aria-hidden={!sidebar}>
         <div className="search"><Search size={16}/><input value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => event.key === 'Enter' && void runSearch()} placeholder="搜索文件名或笔记内容" aria-label="搜索文件名或笔记内容"/>{!query && <span className="search-hint-tag" aria-hidden="true">搜全文</span>}{query && <button aria-label="清空搜索" title="清空搜索" onClick={() => setQuery('')}><X size={14}/></button>}</div>
         {!!root && !!query.trim() && (searchLoading || searchedQuery === query.trim() || results.length > 0) && <div className="sidebar-search-results" aria-live="polite">
-          <div className="section-title"><span>搜索结果</span><span>{searchLoading ? '搜索中…' : `${results.length} 项`}</span></div>
-          {results.map(result => <button className="result-row" key={result.path} onContextMenu={event => showContext(event, { ...result, kind: 'file' })} onClick={event => void openEntry(result, { replaceCurrentNote: !event.ctrlKey })} onDoubleClick={() => void openEntry(result)}><b>{result.name}</b><small>{result.snippet || '文件名匹配'}</small></button>)}
+          <div className="section-title search-results-head">
+            <span>搜索结果</span>
+            <div className="search-results-meta">
+              {roots.length >= 2 && <div className="search-scope-switch" role="group" aria-label="搜索范围">
+                <button type="button" className={searchScope === 'current' ? 'active' : ''} aria-pressed={searchScope === 'current'} onClick={() => { setSearchScope('current'); void runSearch(query, 'current'); }}>当前</button>
+                <button type="button" className={searchScope === 'all' ? 'active' : ''} aria-pressed={searchScope === 'all'} onClick={() => { setSearchScope('all'); void runSearch(query, 'all'); }}>全部</button>
+              </div>}
+              <span>{searchLoading ? '搜索中…' : `${results.length} 项`}</span>
+            </div>
+          </div>
+          {results.map(result => <button className="result-row" key={result.path} onContextMenu={event => showContext(event, { ...result, kind: 'file' })} onClick={event => void openEntry(result, { replaceCurrentNote: !event.ctrlKey })} onDoubleClick={() => void openEntry(result)}><div className="result-row-head"><b>{result.name}</b>{searchScope === 'all' && result.rootName && <span className="result-root-tag">{result.rootName}</span>}</div><small>{result.snippet || '文件名匹配'}</small></button>)}
           {!searchLoading && !results.length && <div className="search-status-empty">没有找到包含“{query.trim()}”的笔记</div>}
         </div>}
-        {root && directory && <div className="folder-navigation">
-          <button {...(directory.parent ? fileMoveUi.targetProps(directory.parent) : {})} className="folder-back" aria-label="返回上一级文件夹" title="返回上一级" disabled={!directory.parent} onClick={() => directory.parent && void loadDirectory(root, directory.parent, 'exit')}><ArrowLeft size={16}/></button>
-          <div className="folder-address" aria-label="当前文件夹地址" title={directory.directory}><FolderOpen size={14}/><div className="folder-crumbs">{directory.breadcrumbs.map((crumb, index) => <React.Fragment key={crumb.path}>{index > 0 && <ChevronRight size={11} className="crumb-separator"/>}<button {...fileMoveUi.targetProps(crumb.path)} title={crumb.path} aria-current={index === directory.breadcrumbs.length - 1 ? 'location' : undefined} onClick={() => void loadDirectory(root, crumb.path, index < directory.breadcrumbs.length - 1 ? 'exit' : undefined)}>{crumb.name}</button></React.Fragment>)}</div></div>
-        </div>}
+        <FolderSwitcher
+          roots={roots}
+          activeRoot={root}
+          directory={directory}
+          rootDirectories={rootDirectories}
+          disabled={workspace.committing}
+          onSelectRoot={nextRoot => void switchWorkspaceRoot(nextRoot)}
+          onAddRoot={() => void openWorkspace()}
+          onRemoveRoot={targetRoot => void removeWorkspaceRoot(targetRoot)}
+          onNavigate={(targetDir, motion) => void loadDirectory(root, targetDir, motion)}
+          fileMoveTargetProps={fileMoveUi.targetProps}
+        />
         <div className={'section-title ' + (root ? 'after-address' : '')}><span>{root ? '当前文件夹' : '最近文件'}</span><span>{root ? visibleDirectory.length : visibleRecent.length}</span></div>
         {fileMoveUi.panel}
         <div key={directoryMotion?.sequence ?? 0} {...fileMoveUi.listProps} className="file-list" data-folder-motion={directoryMotion?.active ? directoryMotion.direction : undefined}>

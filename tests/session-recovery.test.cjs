@@ -11,6 +11,7 @@ const { FileStore } = require('../electron/storage.cjs');
 const { validateSession, sessionFilePaths } = require('../electron/session.cjs');
 const { SessionWriter } = require('../src/sessionWriter.cjs');
 const { filePathKey } = require('../src/pathIdentity.cjs');
+const { mergeFolderRoot, resolveRootDirectory } = require('../src/workspace/folderRoots.cjs');
 let NoteWorkspace, SessionRecovery, source;
 before(async () => {
   ({ NoteWorkspace } = await import('../src/workspace/noteWorkspace.ts'));
@@ -56,7 +57,9 @@ async function startup(f, launch, settings = { session: f.session }) {
       listWorkspace: async () => ({ files: [] }) }), readerSession: { flush: async () => true },
     setSessionReady: value => { ready = value; }, setMessage: value => { state.message = typeof value === 'function' ? value(state.message) : value; },
     setFiles: value => { state.files = typeof value === 'function' ? value(state.files) : value; },
-    loadDirectory: async () => {}, setRoot: () => {}, setSidebar: () => {}, setSplitAt: () => {}, setScrollMemory: () => {},
+    loadDirectory: async () => {}, setRoot: () => {}, setRootState: () => {}, setRoots: () => {}, setRootDirectories: () => {},
+    rootDirectoriesRef: { current: {} }, settingsLoadedRef: { current: false }, mergeFolderRoot, resolveRootDirectory,
+    setSidebar: () => {}, setSplitAt: () => {}, setScrollMemory: () => {},
     setLayout: () => {}, setActiveSurface: () => {}, releaseMutationBarrier: () => {} };
   vm.createContext(context);
   const openStart = source.indexOf('  async function openEntry('), openEnd = source.indexOf('\n  openEntryRef.current = openEntry;', openStart);

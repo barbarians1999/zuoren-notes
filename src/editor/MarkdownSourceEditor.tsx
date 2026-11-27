@@ -29,10 +29,11 @@ const proseHighlighting = syntaxHighlighting(HighlightStyle.define(defaultHighli
   spec.textDecoration === 'underline' && spec.fontWeight === 'bold' ? { ...spec, textDecoration: 'none', fontWeight: 'inherit' } : spec
 )));
 
-export function MarkdownSourceEditor({ notePath, onView, onSelectionChange, onCaretLine, onMessage, sharedDocument, tab }: { notePath: string; onView: (view: EditorView | null) => void; onSelectionChange: (selection: { from: number; to: number; left: number; top: number; width: number; height: number } | null) => void; onCaretLine: (line: number) => void; onMessage: (text: string) => void; sharedDocument: NoteDocument; tab: NoteViewState }) {
+export function MarkdownSourceEditor({ notePath, onView, onSelectionChange, shouldMeasureSelection, onCaretLine, onMessage, sharedDocument, tab }: { notePath: string; onView: (view: EditorView | null) => void; onSelectionChange: (selection: { from: number; to: number; left: number; top: number; width: number; height: number } | null) => void; shouldMeasureSelection?: () => boolean; onCaretLine: (line: number) => void; onMessage: (text: string) => void; sharedDocument: NoteDocument; tab: NoteViewState }) {
   const root = useRef<HTMLDivElement>(null), viewRef = useRef<EditorView | null>(null);
   const callback = useRef(onView); callback.current = onView;
   const selectionCallback = useRef(onSelectionChange); selectionCallback.current = onSelectionChange;
+  const shouldMeasureSelectionRef = useRef(shouldMeasureSelection); shouldMeasureSelectionRef.current = shouldMeasureSelection;
   const caretCallback = useRef(onCaretLine); caretCallback.current = onCaretLine;
   const messageCallback = useRef(onMessage); messageCallback.current = onMessage;
   const previewConfig = useRef(new Compartment());
@@ -42,16 +43,20 @@ export function MarkdownSourceEditor({ notePath, onView, onSelectionChange, onCa
   useEffect(() => {
     if (!root.current) return;
     const measure = document.createElement('canvas').getContext('2d');
-    const measureListSpace = (view: EditorView) => {
+    const measureListSpaceVar = (view: EditorView) => {
+      if (!measure) return;
       const style = getComputedStyle(view.contentDOM);
-      if (measure) {
-        measure.font = style.font;
-        const width = measure.measureText(' ').width + (parseFloat(style.letterSpacing) || 0);
-        const value = `${width}px`;
-        if (view.dom.style.getPropertyValue('--md-list-space-width') !== value) view.dom.style.setProperty('--md-list-space-width', value);
-      }
+      measure.font = style.font;
+      const width = measure.measureText(' ').width + (parseFloat(style.letterSpacing) || 0);
+      const value = `${width}px`;
+      if (view.dom.style.getPropertyValue('--md-list-space-width') !== value) view.dom.style.setProperty('--md-list-space-width', value);
+    };
+    const measureListPrefixIndent = (view: EditorView) => {
+      const prefixes = view.dom.querySelectorAll<HTMLElement>('.cm-md-list-prefix');
+      if (!prefixes.length) return;
+      const style = getComputedStyle(view.contentDOM);
       const desiredGap = parseFloat(style.fontSize) / 2;
-      for (const prefix of view.dom.querySelectorAll<HTMLElement>('.cm-md-list-prefix')) {
+      for (const prefix of prefixes) {
         const walker = document.createTreeWalker(prefix, NodeFilter.SHOW_TEXT);
         let lastText: Text | null = null, lastOffset = -1;
         while (walker.nextNode()) {
@@ -69,6 +74,10 @@ export function MarkdownSourceEditor({ notePath, onView, onSelectionChange, onCa
           else prefix.style.removeProperty('text-indent');
         }
       }
+    };
+    const measureListSpace = (view: EditorView) => {
+      measureListSpaceVar(view);
+      measureListPrefixIndent(view);
     };
     const extensions: Extension[] = [
         EditorView.domEventHandlers({
@@ -106,13 +115,15 @@ export function MarkdownSourceEditor({ notePath, onView, onSelectionChange, onCa
           if ((update.selectionSet || update.docChanged) && update.view.hasFocus) {
             caretCallback.current(update.state.doc.lineAt(update.state.selection.main.head).number - 1);
           }
-          if (update.geometryChanged || update.docChanged || update.selectionSet) measureListSpace(update.view);
+          if (update.geometryChanged) measureListSpaceVar(update.view);
+          if (update.geometryChanged || update.docChanged || update.selectionSet) measureListPrefixIndent(update.view);
           if (update.selectionSet || update.focusChanged) {
             const selection = update.state.selection.main;
             if (!update.view.hasFocus || selection.empty) {
               selectionCallback.current(null);
               return;
             }
+            if (shouldMeasureSelectionRef.current && !shouldMeasureSelectionRef.current()) return;
             const start = update.view.coordsAtPos(selection.from);
             const end = update.view.coordsAtPos(selection.to);
             if (!start || !end) {

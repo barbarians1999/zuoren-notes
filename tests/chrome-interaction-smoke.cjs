@@ -231,7 +231,8 @@ test('shared chrome preserves focus, async failures and confirmed copy feedback'
       const subDir = path.join(workspace.fixture, 'scroll-folder');
       await fs.mkdir(subDir, { recursive: true });
       for (let i = 1; i <= 26; i++) await fs.writeFile(path.join(subDir, `item-${String(i).padStart(2, '0')}.md`), `# Item ${i}\n`);
-      await page.locator('.folder-crumbs button').first().click();
+      await page.locator('.folder-switcher-trigger').click();
+      await page.locator('.folder-switcher-popover .ws-pop-select[aria-selected="true"]').click();
       await row('scroll-folder').click();
       await page.locator('.file-row').filter({ hasText: 'item-26.md' }).waitFor();
       const dragResult = await page.evaluate(async () => {

@@ -5,6 +5,7 @@ const crypto = require('node:crypto');
 const { normalizeEpubMeta, validAnnotation } = require('./epub-meta.cjs');
 const { normalizePdfMeta } = require('./pdf-meta.cjs');
 const { fileMoveVersion } = require('./file-moves.cjs');
+const { filePathKey } = require('../src/pathIdentity.cjs');
 
 const digest = data => crypto.createHash('sha256').update(data).digest('hex');
 function digestFile(file) {
@@ -165,6 +166,21 @@ class FileStore {
     const real = await fs.realpath(dir), stat = await fs.lstat(real, { bigint: true });
     if (!stat.isDirectory() || stat.isSymbolicLink() || !stat.ino) throw new Error('资料根目录必须有可核验的目录身份');
     this.roots.add(real); this.rootIdentities.set(real, [stat.dev, stat.ino].join(':')); return real;
+  }
+  async revokeRoot(dir, preserveFiles = []) {
+    for (const file of preserveFiles) {
+      if (typeof file !== 'string' || !path.isAbsolute(file)) continue;
+      try { await this.grantFile(file); } catch { /* file may already be gone */ }
+    }
+    const target = await fs.realpath(dir).catch(() => path.resolve(dir));
+    const targetKey = filePathKey(target);
+    for (const existing of [...this.roots]) {
+      if (filePathKey(existing) === targetKey) {
+        this.roots.delete(existing);
+        this.rootIdentities.delete(existing);
+      }
+    }
+    return true;
   }
   async grantFile(file) { const real = await fs.realpath(file); this.files.add(real); return real; }
   async checked(file, { create = false, asset = false, mutation = false, inspect = false } = {}) {
@@ -703,6 +719,7 @@ class FileStore {
   }
   async search(root, query) {
     if (!query.trim()) return [];
+    const rootName = path.basename(root) || root.replace(/[\\/]+$/, '') || root;
     const { files } = await this.list(root); const q = query.toLocaleLowerCase(); const results = [];
     for (const file of files) {
       if (results.length >= 300) break;
@@ -718,7 +735,31 @@ class FileStore {
           }
         } catch { /* unreadable files remain searchable by name */ }
       }
-      if (nameMatch || snippet) results.push({ ...file, snippet, line });
+      if (nameMatch || snippet) results.push({ ...file, snippet, line, root, rootName });
+    }
+    return results;
+  }
+  async searchMultiple(roots, query) {
+    if (!Array.isArray(roots) || !query || !query.trim()) return [];
+    const results = [];
+    const seenRoots = new Set();
+    const seenFiles = new Set();
+    for (const candidate of roots) {
+      if (results.length >= 300) break;
+      if (typeof candidate !== 'string' || !path.isAbsolute(candidate)) continue;
+      let checkedRoot;
+      try { checkedRoot = await this.checked(candidate); } catch { continue; }
+      const rootKey = filePathKey(checkedRoot);
+      if (!rootKey || seenRoots.has(rootKey)) continue;
+      seenRoots.add(rootKey);
+      const found = await this.search(checkedRoot, query);
+      for (const item of found) {
+        if (results.length >= 300) break;
+        const fileKey = filePathKey(item.path);
+        if (seenFiles.has(fileKey)) continue;
+        seenFiles.add(fileKey);
+        results.push(item);
+      }
     }
     return results;
   }

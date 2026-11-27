@@ -168,10 +168,12 @@ function productionFunction(file, name) {
 
 test('a late file move preserves unrelated entries from the newly selected root', () => {
   const operations = require('../src/fileOperations.cjs');
+  const { remapFolderRoots } = require('../src/workspace/folderRoots.cjs');
   const other = Object.freeze({ path: '/root-B/other.md', name: 'other.md', relative: 'other.md', moveVersion: 'new-root-version' });
   let files = [other, { path: '/root-A/source.md', name: 'source.md', relative: 'source.md' }];
   const remap = vm.runInNewContext(`(${productionFunction('main.tsx', 'remapWorkspacePath')})`, {
-    root: '/root-A', ...operations,
+    root: '/root-A', roots: ['/root-A'], ...operations, remapFolderRoots,
+    rootDirectoriesRef: { current: {} }, setRootDirectories() {},
     sessionRecovery: { current: { remap(_old, _next, apply) { apply(); } } }, workspace: { remap() {} }, readerSession: { remapPath() {} },
     setFiles: update => { files = update(files); }, setDirectory: update => update(null), setScrollMemory: update => update([]),
   });

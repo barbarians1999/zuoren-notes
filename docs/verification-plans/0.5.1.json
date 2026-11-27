@@ -1,0 +1,27 @@
+{
+  "reason": "Directed Windows verification for 0.5.1 covering multi-folder switching, subfolder memory, cross-folder search, 150k-char Markdown drag-selection and editing performance, live preview/list alignment, and core chrome/appearance/startup stability.",
+  "source": [
+    "tests/appearance-smoke.cjs",
+    "tests/chrome-interaction-smoke.cjs",
+    "tests/editor-polish-smoke.cjs",
+    "tests/list-alignment-smoke.cjs",
+    "tests/long-doc-selection-perf-smoke.cjs",
+    "tests/markdown-interaction-smoke.cjs",
+    "tests/markdown-presentation-smoke.cjs",
+    "tests/multi-folder-smoke.cjs",
+    "tests/session-startup-smoke.cjs",
+    "tests/stability-smoke.cjs"
+  ],
+  "packaged": [
+    "tests/appearance-smoke.cjs",
+    "tests/chrome-interaction-smoke.cjs",
+    "tests/editor-polish-smoke.cjs",
+    "tests/list-alignment-smoke.cjs",
+    "tests/long-doc-selection-perf-smoke.cjs",
+    "tests/markdown-interaction-smoke.cjs",
+    "tests/markdown-presentation-smoke.cjs",
+    "tests/multi-folder-smoke.cjs",
+    "tests/session-startup-smoke.cjs",
+    "tests/stability-smoke.cjs"
+  ]
+}

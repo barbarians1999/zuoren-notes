@@ -1,8 +1,10 @@
+const UNIT_RE = /\p{Script=Han}|(?:(?!\p{Script=Han})[\p{L}\p{N}])+(?:['’-](?:(?!\p{Script=Han})[\p{L}\p{N}])+)*/gu;
+
 export function countTextUnits(text: string): number {
-  const han = text.match(/\p{Script=Han}/gu)?.length || 0;
-  const nonHan = text.replace(/\p{Script=Han}/gu, ' ');
-  const words = nonHan.match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu)?.length || 0;
-  return han + words;
+  let count = 0;
+  UNIT_RE.lastIndex = 0;
+  while (UNIT_RE.exec(text) !== null) count++;
+  return count;
 }
 
 export function markdownTextForCount(markdown: string): string {

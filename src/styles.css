@@ -593,11 +593,176 @@ input:focus-visible, textarea:focus-visible, [role="separator"]:focus-visible {
 }
 .search button { width: 24px; height: 24px; flex: none; padding: 0; border-radius: 5px; color: var(--text-faint); }
 
+.folder-switcher {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.folder-switcher-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.folder-switcher-trigger {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0 9px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.folder-switcher-trigger .ws-folder-icon { flex: none; color: var(--accent); }
+.folder-switcher-trigger .ws-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.folder-switcher-trigger .ws-count { flex: none; padding: 1px 6px; border-radius: 999px; background: var(--hover); color: var(--text-faint); font-size: 10.5px; font-weight: 600; line-height: 1.3; }
+.folder-switcher-trigger .ws-chevron { flex: none; color: var(--text-faint); transition: transform var(--motion-feedback) var(--motion-ease-enter); }
+.folder-switcher-trigger.open .ws-chevron { transform: rotate(180deg); color: var(--accent); }
+
+.folder-switcher-add {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.folder-switcher-popover {
+  position: fixed;
+  z-index: 40;
+  width: 248px;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, .14), 0 2px 6px rgba(0, 0, 0, .06);
+  -webkit-app-region: no-drag;
+}
+
+.ws-pop-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px 5px;
+  font-size: 10.5px;
+  font-weight: 620;
+  color: var(--text-faint);
+}
+
+.ws-pop-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.ws-pop-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 10px;
+  padding-right: 4px;
+  transition: background-color var(--motion-feedback) var(--motion-ease-enter);
+}
+
+.ws-pop-row:hover { background: var(--hover); }
+.ws-pop-row.active { background: var(--accent-soft); }
+
+.ws-pop-select {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ws-pop-row.active .ws-pop-select { color: var(--accent); font-weight: 620; }
+.ws-pop-icon { flex: none; display: grid; place-items: center; color: var(--text-faint); }
+.ws-pop-row.active .ws-pop-icon { color: var(--accent); }
+.ws-pop-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ws-pop-title { font-size: 12.5px; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-pop-sub { font-size: 10.5px; line-height: 1.3; font-weight: 400; color: var(--text-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.ws-pop-remove {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-faint);
+  opacity: 0.35;
+  cursor: pointer;
+  transition: opacity var(--motion-feedback) var(--motion-ease-enter), background-color var(--motion-feedback) var(--motion-ease-enter), color var(--motion-feedback) var(--motion-ease-enter);
+}
+
+.ws-pop-row:hover .ws-pop-remove,
+.ws-pop-row:focus-within .ws-pop-remove { opacity: 1; }
+.ws-pop-remove:hover { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+
+.ws-pop-sep {
+  height: 1px;
+  margin: 5px 6px;
+  background: var(--line);
+}
+
+.ws-pop-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ws-pop-add:hover { background: var(--accent-soft); }
+
 .folder-navigation {
   display: flex;
   align-items: center;
   gap: 6px;
   margin-top: 10px;
+}
+
+.folder-switcher .folder-navigation {
+  margin-top: 0;
 }
 
 .folder-back {
@@ -751,7 +916,66 @@ input:focus-visible, textarea:focus-visible, [role="separator"]:focus-visible {
 }
 
 .result-row:hover { border-color: color-mix(in srgb, var(--accent) 32%, var(--line-strong)); background: var(--surface); }
-.result-row b { font-size: 12.5px; color: var(--text); }
+.search-results-head {
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.search-results-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.search-scope-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--hover);
+}
+
+.search-scope-switch button {
+  padding: 1px 7px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-faint);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  cursor: pointer;
+}
+
+.search-scope-switch button.active {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .08);
+}
+
+.result-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+}
+
+.result-row b { font-size: 12.5px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.result-root-tag {
+  flex: none;
+  max-width: 78px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 10px;
+  font-weight: 600;
+}
 .result-row small { overflow: hidden; color: var(--text-muted); font-size: 11px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .search-status-empty { padding: 8px 10px; font-size: 12px; color: var(--text-faint); }
 
@@ -1824,16 +2048,16 @@ input:focus-visible, textarea:focus-visible, [role="separator"]:focus-visible {
 .note-outline span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .note-outline p, .pdf-outline p { padding: 0 10px; color: var(--text-faint); font-size: 11px; line-height: 1.7; }
 /* Shared vertical scrollbars keep a wider native drag track and a restrained thumb. */
-.app :is(.file-list, .pdf-canvas-wrap, .cm-scroller, .markdown-preview, .note-outline, .pdf-outline, .epub-search-results, .epub-annotation-list, .settings-popover) {
+.app :is(.file-list, .pdf-canvas-wrap, .cm-scroller, .markdown-preview, .note-outline, .pdf-outline, .epub-search-results, .epub-annotation-list, .settings-popover, .ws-pop-list) {
   scrollbar-width: auto;
   scrollbar-color: auto;
   scrollbar-gutter: stable;
 }
 .settings-popover { max-height: calc(100vh - 64px); overflow-y: auto; }
-.app :is(.file-list, .pdf-canvas-wrap, .cm-scroller, .markdown-preview, .note-outline, .pdf-outline, .epub-search-results, .epub-annotation-list, .settings-popover)::-webkit-scrollbar { width: 10px; height: 10px; }
-.app :is(.file-list, .pdf-canvas-wrap, .cm-scroller, .markdown-preview, .note-outline, .pdf-outline, .epub-search-results, .epub-annotation-list, .settings-popover)::-webkit-scrollbar-thumb { min-height: 32px; border: 2px solid transparent; border-radius: 5px; background: color-mix(in srgb, var(--scrollbar) 68%, transparent) padding-box; }
-.app :is(.file-list, .pdf-canvas-wrap, .cm-scroller, .markdown-preview, .note-outline, .pdf-outline, .epub-search-results, .epub-annotation-list, .settings-popover)::-webkit-scrollbar-thumb:hover { background: var(--scrollbar) padding-box; }
-.app :is(.file-list, .pdf-canvas-wrap, .cm-scroller, .markdown-preview, .note-outline, .pdf-outline, .epub-search-results, .epub-annotation-list, .settings-popover)::-webkit-scrollbar-track { background: transparent; }
+.app :is(.file-list, .pdf-canvas-wrap, .cm-scroller, .markdown-preview, .note-outline, .pdf-outline, .epub-search-results, .epub-annotation-list, .settings-popover, .ws-pop-list)::-webkit-scrollbar { width: 10px; height: 10px; }
+.app :is(.file-list, .pdf-canvas-wrap, .cm-scroller, .markdown-preview, .note-outline, .pdf-outline, .epub-search-results, .epub-annotation-list, .settings-popover, .ws-pop-list)::-webkit-scrollbar-thumb { min-height: 32px; border: 2px solid transparent; border-radius: 5px; background: color-mix(in srgb, var(--scrollbar) 68%, transparent) padding-box; }
+.app :is(.file-list, .pdf-canvas-wrap, .cm-scroller, .markdown-preview, .note-outline, .pdf-outline, .epub-search-results, .epub-annotation-list, .settings-popover, .ws-pop-list)::-webkit-scrollbar-thumb:hover { background: var(--scrollbar) padding-box; }
+.app :is(.file-list, .pdf-canvas-wrap, .cm-scroller, .markdown-preview, .note-outline, .pdf-outline, .epub-search-results, .epub-annotation-list, .settings-popover, .ws-pop-list)::-webkit-scrollbar-track { background: transparent; }
 .markdown-preview { padding: 30px clamp(30px, 4vw, 64px) 110px; }
 .markdown-preview > :is(h1, h2, h3, h4, h5, h6, p, ul, ol, blockquote, pre, table, hr) {
   width: 100%;
@@ -2005,7 +2229,7 @@ input:focus-visible, textarea:focus-visible, [role="separator"]:focus-visible {
 .app[data-theme^="constructivist"] .file-icon.epub { background: var(--epub-icon-bg); color: var(--epub-icon-text); }
 .app[data-theme="constructivist-dark"] .topbar { border-bottom-color: var(--line); }
 .app[data-theme="constructivist-dark"] :is(
-  .search, .folder-address, .settings-popover, .file-context-menu,
+  .search, .folder-address, .folder-switcher-trigger, .folder-switcher-add, .folder-switcher-popover, .settings-popover, .file-context-menu,
   .selection-toolbar, .selection-actions, .pdf-text-actions, .pdf-annotation-menu,
   .epub-selection-actions, .epub-search-panel, .annotation-list, .toast,
   .inline-undo, .markdown-source-editor pre, .cm-md-code-block

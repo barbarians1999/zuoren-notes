@@ -13,6 +13,7 @@ const api = {
   listWorkspace: root => invoke('list-workspace', root),
   listDirectory: input => invoke('list-directory', input),
   chooseWorkspace: () => invoke('choose-workspace'),
+  removeWorkspaceRoot: input => invoke('remove-workspace-root', input),
   chooseFiles: () => invoke('choose-files'),
   chooseRelocation: input => invoke('choose-relocation', input),
   chooseEpubRelocation: input => invoke('choose-epub-relocation', input),

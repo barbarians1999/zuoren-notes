@@ -15,6 +15,7 @@ const { saveNoteAndCleanup } = require('./note-service.cjs');
 const { installWindowFocus } = require('./window-focus.cjs');
 const { installFileRefreshShortcut } = require('./file-refresh-shortcut.cjs');
 const { noteImageBytes, openImage } = require('./note-image.cjs');
+const { isAbsoluteFilePath, normalizeFilePath, filePathKey } = require('../src/pathIdentity.cjs');
 
 if (process.env.ZHAOYE_TEST_USER_DATA) app.setPath('userData', process.env.ZHAOYE_TEST_USER_DATA);
 else app.setPath('userData', path.join(app.getPath('appData'), '照页'));
@@ -76,8 +77,35 @@ app.on('open-file', (event, file) => {
   else void collectLaunchItems([file]).then(deliverLaunchItems).catch(console.error);
 });
 
+function sameOrInsidePath(candidate, parent) {
+  const c = filePathKey(candidate), p = filePathKey(parent);
+  if (!c || !p) return false;
+  const sep = p.startsWith('/') ? '/' : '\\';
+  return c === p || c.startsWith(p.endsWith(sep) ? p : `${p}${sep}`);
+}
+function sanitizeRootDirectories(raw, validRoots = []) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const validByKey = new Map();
+  for (const item of validRoots) {
+    if (isAbsoluteFilePath(item)) {
+      const norm = normalizeFilePath(item);
+      validByKey.set(filePathKey(norm), norm);
+    }
+  }
+  const clean = {};
+  let count = 0;
+  for (const [key, value] of Object.entries(raw)) {
+    if (count >= 20) break;
+    if (!isAbsoluteFilePath(key) || !isAbsoluteFilePath(value)) continue;
+    const canonicalRoot = validByKey.get(filePathKey(key));
+    if (!canonicalRoot || !sameOrInsidePath(value, canonicalRoot)) continue;
+    clean[canonicalRoot] = normalizeFilePath(value);
+    count++;
+  }
+  return clean;
+}
 function settingsFile() { return path.join(app.getPath('userData'), 'settings.json'); }
-const emptySettings = () => ({ recentFiles: [], roots: [], session: null });
+const emptySettings = () => ({ recentFiles: [], roots: [], rootDirectories: {}, session: null });
 let settingsWarning = '';
 async function readSettings({ strictMove = false } = {}) {
     const { parsed, backup } = await readSettingsFile(settingsFile());
@@ -93,7 +121,9 @@ async function readSettings({ strictMove = false } = {}) {
       ...(Number.isFinite(parsed.window.width) && parsed.window.width >= 300 ? { width: Math.round(parsed.window.width) } : {}),
       ...(Number.isFinite(parsed.window.height) && parsed.window.height >= 640 ? { height: Math.round(parsed.window.height) } : {}),
     } : undefined;
-    return { recentFiles: Array.isArray(parsed.recentFiles) ? parsed.recentFiles.filter(item => typeof item === 'string').slice(0, 30) : [], roots: Array.isArray(parsed.roots) ? parsed.roots.filter(item => typeof item === 'string').slice(0, 20) : [], window: window && Object.keys(window).length ? window : undefined, session: validateSession(parsed.session) };
+    const roots = Array.isArray(parsed.roots) ? parsed.roots.filter(item => typeof item === 'string').slice(0, 20) : [];
+    const rootDirectories = sanitizeRootDirectories(parsed.rootDirectories, roots);
+    return { recentFiles: Array.isArray(parsed.recentFiles) ? parsed.recentFiles.filter(item => typeof item === 'string').slice(0, 30) : [], roots, rootDirectories, window: window && Object.keys(window).length ? window : undefined, session: validateSession(parsed.session) };
 }
 async function writeSettings(value) {
   await fs.mkdir(path.dirname(settingsFile()), { recursive: true });
@@ -116,15 +146,24 @@ async function restoreGrants() {
     Promise.all((settings.recentFiles || []).map(file => store.grantFile(file).catch(() => null))),
     Promise.all(sessionFiles.map(file => store.grantFile(file).catch(() => null))),
   ]);
-  const roots = rootResults.filter(Boolean);
+  const roots = [];
+  const seenRootKeys = new Set();
+  for (const candidate of rootResults.filter(Boolean)) {
+    const key = filePathKey(candidate);
+    if (!key || seenRootKeys.has(key)) continue;
+    seenRootKeys.add(key);
+    roots.push(candidate);
+  }
   const recentFiles = recentResults.filter(Boolean);
-  if (!fileMoves.journal.hasPending && !fileMoves.journal.problem && (roots.length !== (settings.roots || []).length || recentFiles.length !== (settings.recentFiles || []).length)) {
+  const rootDirectories = sanitizeRootDirectories(settings.rootDirectories, roots);
+  const rootDirsChanged = Object.keys(rootDirectories).length !== Object.keys(settings.rootDirectories || {}).length;
+  if (!fileMoves.journal.hasPending && !fileMoves.journal.problem && (roots.length !== (settings.roots || []).length || recentFiles.length !== (settings.recentFiles || []).length || rootDirsChanged)) {
     // Keep cleanup inside the same read -> mutate -> write queue as every
     // other settings/session update.  A direct write here could otherwise
     // race with a session save during startup and restore an old snapshot.
-    await settingsStore.update(current => ({ ...current, roots, recentFiles }));
+    await settingsStore.update(current => ({ ...current, roots, recentFiles, rootDirectories: sanitizeRootDirectories(current.rootDirectories, roots) }));
   }
-  return { ...settings, roots, recentFiles };
+  return { ...settings, roots, recentFiles, rootDirectories };
 }
 function entry(file, relative = path.basename(file)) {
   return { path: file, name: path.basename(file), relative, type: /\.pdf$/i.test(file) ? 'pdf' : /\.epub$/i.test(file) ? 'epub' : 'md' };
@@ -167,11 +206,19 @@ async function chooseWorkspace() {
   if (result.canceled || !result.filePaths[0]) return null;
   const root = await store.grantRoot(result.filePaths[0]);
   const listing = await store.list(root);
-  await settingsStore.update(settings => ({
-    ...settings,
-    roots: [root, ...settings.roots.filter(item => item !== root)].slice(0, 20),
-  }));
-  return { path: root, files: listing.files };
+  const updated = await settingsStore.update(settings => {
+    const targetKey = filePathKey(root);
+    const existingIndex = (settings.roots || []).findIndex(item => filePathKey(item) === targetKey);
+    const nextRoots = existingIndex >= 0
+      ? settings.roots.map((item, idx) => idx === existingIndex ? root : item)
+      : [root, ...(settings.roots || [])].slice(0, 20);
+    return {
+      ...settings,
+      roots: nextRoots,
+      rootDirectories: sanitizeRootDirectories(settings.rootDirectories, nextRoots),
+    };
+  });
+  return { path: root, files: listing.files, roots: updated.roots };
 }
 async function chooseFiles() {
   const result = await withWindowDialog(() => dialog.showOpenDialog(mainWindow, {
@@ -249,7 +296,30 @@ function installHandlers() {
     return book;
   });
   handle('save-epub-meta', async (_event, input) => store.saveEpub(await store.checked(input.path), input.meta));
-  handle('search', async (_event, input) => store.search(await store.checked(input.root), input.query));
+  handle('search', async (_event, input) => {
+    if (Array.isArray(input?.roots)) return store.searchMultiple(input.roots, input.query);
+    return store.search(await store.checked(input.root), input.query);
+  });
+  handle('remove-workspace-root', async (_event, input) => {
+    if (fileMoves.sessionLocked) throw new Error('移动事务尚未确认，请先核对移动结果后再移除文件夹。');
+    const target = typeof input?.root === 'string' ? input.root : '';
+    if (!isAbsoluteFilePath(target)) throw new Error('要移除的文件夹路径无效');
+    const targetKey = filePathKey(target);
+    const updated = await settingsStore.update(current => {
+      const nextRoots = (current.roots || []).filter(item => filePathKey(item) !== targetKey);
+      return {
+        ...current,
+        roots: nextRoots,
+        rootDirectories: sanitizeRootDirectories(current.rootDirectories, nextRoots),
+      };
+    });
+    const candidates = [
+      ...(Array.isArray(input?.preserveFiles) ? input.preserveFiles : []),
+      ...sessionFilePaths(updated.session),
+    ].filter(file => typeof file === 'string' && isAbsoluteFilePath(file) && sameOrInsidePath(file, target));
+    await store.revokeRoot(target, [...new Set(candidates)]);
+    return { roots: updated.roots, rootDirectories: updated.rootDirectories || {} };
+  });
   handle('get-settings', async () => {
     try { return { ...await readSettings(), warning: settingsWarning || undefined }; }
     catch (error) { return { ...emptySettings(), settingsReadFailed: true, warning: `无法读取或保留设置文件，设置写入已停止：${error instanceof Error ? error.message : String(error)}` }; }
@@ -274,6 +344,9 @@ function installHandlers() {
     return settingsStore.update(current => {
       const updated = { ...current };
       if (patch?.window && typeof patch.window === 'object') updated.window = patch.window;
+      if (patch && Object.hasOwn(patch, 'rootDirectories')) {
+        updated.rootDirectories = sanitizeRootDirectories(patch.rootDirectories, updated.roots || []);
+      }
       if (patch && Object.hasOwn(patch, 'session')) {
         if (fileMoves.sessionLocked) throw new Error('移动事务尚未确认，工作现场保持保护。');
         const session = patch.session === null ? null : validateSession(patch.session);

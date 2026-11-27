@@ -342,18 +342,33 @@ function pendingListDash(state: EditorState, node: MarkdownNode) {
 }
 
 export function buildMarkdownLivePreview(state: EditorState, parseBudget = 120, motionLines?: Set<number>, enteringRule?: string, revealingRule?: string): DecorationSet {
-  const ranges: ReturnType<Decoration['range']>[] = [];
-  const blocks: ReturnType<Decoration['range']>[] = [];
-  const quoteDepths = new Map<number, number>();
-  const guideLines = new Map<number, ListGuide[]>(), codeLines = new Set<number>();
-  const headingTokens: { from: number; to: number }[] = [];
-  const listLines = new Map<number, { steps: number; columns: number; markers: number }>();
   // Initial hydration may parse briefly. Typing has a smaller budget and
   // selection-only updates never force a synchronous full-document parse.
   // Language-worker tree updates finish the remaining decorations safely.
   const tree = (parseBudget > 0 && ensureSyntaxTree(state, state.doc.length, parseBudget)) || syntaxTree(state);
   motionLines ??= state.selection.ranges.length === 1 && state.selection.main.empty
     ? new Set([state.doc.lineAt(state.selection.main.head).from]) : new Set();
+  return Decoration.set(buildLivePreviewRanges(state, tree, motionLines, enteringRule, revealingRule), true);
+}
+
+type PreviewRegion = { from: number; to: number };
+
+function buildLivePreviewRanges(
+  state: EditorState,
+  tree: ReturnType<typeof syntaxTree>,
+  motionLines: Set<number>,
+  enteringRule?: string,
+  revealingRule?: string,
+  region?: PreviewRegion,
+) {
+  const ranges: ReturnType<Decoration['range']>[] = [];
+  const blocks: ReturnType<Decoration['range']>[] = [];
+  const quoteDepths = new Map<number, number>();
+  const guideLines = new Map<number, ListGuide[]>(), codeLines = new Set<number>();
+  const headingTokens: { from: number; to: number }[] = [];
+  const listLines = new Map<number, { steps: number; columns: number; markers: number }>();
+  const regionFrom = region?.from ?? 0;
+  const regionTo = region?.to ?? state.doc.length;
   const activeItems = new Set<number>();
   for (const range of state.selection.ranges) {
     for (let node: MarkdownNode | null = tree.resolveInner(state.doc.lineAt(range.head).to, -1); node; node = node.parent) {
@@ -378,8 +393,9 @@ export function buildMarkdownLivePreview(state: EditorState, parseBudget = 120, 
   const mark = (from: number, to: number, cls: string, attributes?: Record<string, string>) => {
     if (to > from) ranges.push(Decoration.mark({ class: cls, attributes }).range(from, to));
   };
-  tree.iterate({ enter(ref) {
+  tree.iterate({ from: regionFrom, to: regionTo, enter(ref) {
     const node = ref.node, { from, to, name } = node;
+    if (region && name !== 'Document' && (to < regionFrom || from > regionTo)) return false;
     if (name === 'FencedCode' || name === 'CodeBlock') {
       if (name === 'FencedCode' && !activeLine(from, to)) {
         const projection = projectCodeBlock(state, node);
@@ -613,6 +629,7 @@ export function buildMarkdownLivePreview(state: EditorState, parseBudget = 120, 
     .sort((left, right) => left.from - right.from || left.to - right.to);
   let exclusionIndex = 0;
   for (const lineStart of [...motionLines].sort((left, right) => left - right)) {
+    if (region && (lineStart < regionFrom || lineStart > regionTo)) continue;
     const line = state.doc.lineAt(lineStart), excluded: { from: number; to: number }[] = [];
     while (exclusionIndex < motionExclusions.length && motionExclusions[exclusionIndex].to <= line.from) exclusionIndex++;
     for (let index = exclusionIndex; index < motionExclusions.length && motionExclusions[index].from < line.to; index++) {
@@ -641,12 +658,125 @@ export function buildMarkdownLivePreview(state: EditorState, parseBudget = 120, 
   // hidden list marker or an orphan quote line above the rendered block.
   blocks.sort((left, right) => left.from - right.from);
   const visible = ranges.filter(range => {
+    if (region && (range.from < regionFrom || range.to > regionTo)) return false;
     let low = 0, high = blocks.length;
     while (low < high) { const middle = (low + high) >> 1; if (blocks[middle].to <= range.from) low = middle + 1; else high = middle; }
     const block = blocks[low];
     return !block || block === range || (range.from === range.to ? range.from < block.from : range.to <= block.from);
   });
-  return Decoration.set(visible, true);
+  return visible;
+}
+
+function topLevelBlockSpan(state: EditorState, tree: ReturnType<typeof syntaxTree>, from: number, to: number): PreviewRegion {
+  const doc = state.doc;
+  const clampedFrom = Math.max(0, Math.min(from, doc.length));
+  const clampedTo = Math.max(clampedFrom, Math.min(to, doc.length));
+  const topAt = (pos: number, side: -1 | 1): MarkdownNode | null => {
+    let node: MarkdownNode | null = tree.resolveInner(pos, side);
+    while (node && node.parent && node.parent.name !== 'Document') node = node.parent;
+    return node && node.name !== 'Document' ? node : null;
+  };
+  const first = topAt(clampedFrom, 1) || topAt(clampedFrom, -1);
+  const last = topAt(clampedTo, -1) || topAt(clampedTo, 1);
+  const rawFrom = first ? Math.min(first.from, clampedFrom) : clampedFrom;
+  const rawTo = last ? Math.max(last.to, clampedTo) : clampedTo;
+  const startLine = doc.lineAt(rawFrom).from;
+  const endPos = rawTo > rawFrom ? Math.min(doc.length, rawTo) : rawFrom;
+  const endLine = doc.lineAt(endPos).to;
+  return { from: startLine, to: endLine };
+}
+
+function mergePreviewRegions(state: EditorState, tree: ReturnType<typeof syntaxTree>, spans: PreviewRegion[]): PreviewRegion[] {
+  if (!spans.length) return [];
+  const raw = spans.map(span => topLevelBlockSpan(state, tree, span.from, span.to))
+    .sort((left, right) => left.from - right.from || left.to - right.to);
+  const merged: PreviewRegion[] = [];
+  for (const item of raw) {
+    const prev = merged.at(-1);
+    if (prev && item.from <= prev.to + 1) prev.to = Math.max(prev.to, item.to);
+    else merged.push({ from: item.from, to: item.to });
+  }
+  return merged;
+}
+
+function patchLivePreviewRegions(
+  base: DecorationSet,
+  state: EditorState,
+  tree: ReturnType<typeof syntaxTree>,
+  regions: PreviewRegion[],
+  motionLines: Set<number>,
+  enteringRule?: string,
+  revealingRule?: string,
+): DecorationSet {
+  let next = base;
+  for (const region of regions) {
+    const regionMotionLines = new Set<number>();
+    for (const lineStart of motionLines) {
+      if (lineStart >= region.from && lineStart <= region.to) regionMotionLines.add(lineStart);
+    }
+    const add = buildLivePreviewRanges(state, tree, regionMotionLines, enteringRule, revealingRule, region);
+    next = next.update({
+      filter: (from, to) => from < region.from || to > region.to,
+      filterFrom: region.from,
+      filterTo: region.to,
+      add,
+      sort: true,
+    });
+  }
+  return next;
+}
+
+function collectSelectedSpans(ranges: readonly { from: number; to: number }[]): PreviewRegion[] {
+  const spans: PreviewRegion[] = [];
+  for (const range of ranges) spans.push({ from: range.from, to: range.to });
+  return spans;
+}
+
+function trySingleParagraphIncrementalPatch(
+  value: DecorationSet,
+  transaction: { startState: EditorState; state: EditorState; changes: import('@codemirror/state').ChangeSet },
+  motionLines: Set<number>,
+  enteringRule?: string,
+  revealingRule?: string,
+): DecorationSet | null {
+  const startDoc = transaction.startState.doc;
+  const endDoc = transaction.state.doc;
+  if (endDoc.length <= 4000) return null;
+  let changeFrom = Infinity, changeTo = -1;
+  transaction.changes.iterChangedRanges((fromA, toA) => {
+    if (fromA < changeFrom) changeFrom = fromA;
+    if (toA > changeTo) changeTo = toA;
+  });
+  if (changeFrom > changeTo) return null;
+  const oldTree = syntaxTree(transaction.startState);
+  let oldNode: MarkdownNode | null = oldTree.resolveInner(Math.min(changeFrom, startDoc.length), 1);
+  while (oldNode && oldNode.parent && oldNode.parent.name !== 'Document') oldNode = oldNode.parent;
+  if (!oldNode || oldNode.name !== 'Paragraph' || changeFrom < oldNode.from || changeTo > oldNode.to) return null;
+  const oldText = startDoc.sliceString(oldNode.from, oldNode.to);
+  if (/```|~~~|<!--|-->/.test(oldText) || /^\s{0,3}\[[^\]]+\]:/m.test(oldText)) return null;
+
+  const mappedFrom = transaction.changes.mapPos(oldNode.from, 1);
+  const mappedTo = transaction.changes.mapPos(oldNode.to, -1);
+  const newTree = ensureSyntaxTree(transaction.state, Math.min(endDoc.length, mappedTo + 64), 20) || syntaxTree(transaction.state);
+  let newNode: MarkdownNode | null = newTree.resolveInner(Math.min(mappedFrom, endDoc.length), 1);
+  while (newNode && newNode.parent && newNode.parent.name !== 'Document') newNode = newNode.parent;
+  if (!newNode || newNode.name !== 'Paragraph' || newNode.from !== mappedFrom || newNode.to !== mappedTo) return null;
+  const newText = endDoc.sliceString(newNode.from, newNode.to);
+  if (/```|~~~|<!--|-->/.test(newText) || /^\s{0,3}\[[^\]]+\]:/m.test(newText)) return null;
+
+  const spans: PreviewRegion[] = [{ from: newNode.from, to: newNode.to }];
+  for (const range of transaction.startState.selection.ranges) {
+    spans.push({ from: transaction.changes.mapPos(range.from), to: transaction.changes.mapPos(range.to) });
+  }
+  for (const range of transaction.state.selection.ranges) {
+    spans.push({ from: range.from, to: range.to });
+  }
+  for (const lineStart of motionLines) spans.push({ from: lineStart, to: lineStart });
+  const regions = mergePreviewRegions(transaction.state, newTree, spans);
+  const covered = regions.reduce((sum, item) => sum + (item.to - item.from), 0);
+  if (!regions.length || covered >= endDoc.length * 0.6) return null;
+  const mapped = value.map(transaction.changes);
+  return patchLivePreviewRegions(mapped, transaction.state, newTree, regions, motionLines, enteringRule, revealingRule);
 }
 
 export const livePreview = StateField.define<DecorationSet>({
@@ -681,41 +811,113 @@ export const livePreview = StateField.define<DecorationSet>({
       ? previousKey.slice('HorizontalRule:'.length) : undefined;
     const revealingRule = !transaction.docChanged && transaction.selection && nextKey !== previousKey && nextKey.startsWith('HorizontalRule:')
       ? nextKey.slice('HorizontalRule:'.length) : undefined;
+    if (!transaction.docChanged && !treeChanged) {
+      const tree = syntaxTree(transaction.state);
+      const hasWhitespaceHead = transaction.state.selection.ranges.some(range => /^[\t ]+$/.test(transaction.state.doc.lineAt(range.head).text))
+        || transaction.startState.selection.ranges.some(range => /^[\t ]+$/.test(transaction.startState.doc.lineAt(range.head).text));
+      if (!hasWhitespaceHead) {
+        const spans = [
+          ...collectSelectedSpans(transaction.startState.selection.ranges),
+          ...collectSelectedSpans(transaction.state.selection.ranges),
+          ...[...motionLines].map(pos => ({ from: pos, to: pos })),
+        ];
+        const regions = mergePreviewRegions(transaction.state, tree, spans);
+        const covered = regions.reduce((sum, item) => sum + (item.to - item.from), 0);
+        if (regions.length && covered < transaction.state.doc.length * 0.6) {
+          return patchLivePreviewRegions(value, transaction.state, tree, regions, motionLines, enteringRule, revealingRule);
+        }
+      }
+    }
+    if (transaction.docChanged) {
+      const hasWhitespaceHead = transaction.state.selection.ranges.some(range => /^[\t ]+$/.test(transaction.state.doc.lineAt(range.head).text));
+      if (!hasWhitespaceHead) {
+        const patched = trySingleParagraphIncrementalPatch(value, transaction, motionLines, enteringRule, revealingRule);
+        if (patched) return patched;
+      }
+    }
     return buildMarkdownLivePreview(transaction.state, transaction.docChanged ? 20 : 0, motionLines, enteringRule, revealingRule);
   },
   provide: field => EditorView.decorations.from(field),
 });
 
-function activeLineKey(state: EditorState) {
-  const tree = syntaxTree(state);
-  return state.selection.ranges.map(range => {
-    if (!range.empty) return `selection:${range.from}:${range.to}`;
-    // Heading source is also disclosed at its line-end caret. Resolve the
-    // left side for that inclusive endpoint, matching activeAtPrefixEnd.
-    for (let node: MarkdownNode | null = tree.resolveInner(range.head, -1); node; node = node.parent) {
-      if (pendingListDash(state, node)) return `pending-list-dash:${node.from}:${node.to}`;
-      if (/^(ATX|Setext)Heading/.test(node.name) && range.head === node.to) return `${node.name}:${node.from}:${node.to}`;
-    }
-    for (let node: MarkdownNode | null = tree.resolveInner(range.head, 1); node; node = node.parent) {
-      if (node.name === 'ListItem') {
+function nonEmptySelectionKey(state: EditorState, tree: ReturnType<typeof syntaxTree>, range: { from: number; to: number; head: number }) {
+  const parts: string[] = [];
+  const headLine = state.doc.lineAt(range.head);
+  if (/^[\t ]+$/.test(headLine.text)) parts.push(`ws:${headLine.number}`);
+  for (let node: MarkdownNode | null = tree.resolveInner(headLine.to, -1); node; node = node.parent) {
+    if (node.name === 'ListItem') { parts.push(`li:${node.from}`); break; }
+  }
+  const lineStart = state.doc.lineAt(range.from).from;
+  const lineEnd = state.doc.lineAt(range.to).to;
+  tree.iterate({
+    from: lineStart,
+    to: lineEnd,
+    enter(ref) {
+      const node = ref.node, { from, to, name } = node;
+      if (name === 'FencedCode' || name === 'Table') {
+        if (from <= lineEnd && to >= lineStart) parts.push(`${name}:${from}:${to}`);
+        return false;
+      }
+      if (['HTMLBlock', 'CommentBlock'].includes(name)) return false;
+      if (name === 'ListItem') {
+        if (node.parent?.name === 'OrderedList' && from <= lineEnd && to >= lineStart) parts.push(`ol:${from}`);
         const marker = node.getChild('ListMark'), task = node.getChild('Task')?.getChild('TaskMarker');
         if (marker) {
-          const line = state.doc.lineAt(marker.from); let end = task?.to ?? marker.to;
+          const line = state.doc.lineAt(marker.from);
+          let end = task?.to ?? marker.to;
           while (end < line.to && /[\t ]/.test(state.sliceDoc(end, end + 1))) end++;
-          if (range.head >= marker.from && (range.head < end || (marker.to === end && range.head === end))) return `list-prefix:${marker.from}:${end}`;
+          if (range.from <= end && range.to >= marker.from) parts.push(`lm:${marker.from}:${end}`);
         }
+        return;
       }
-      // Rule replacement uses a half-open source range. Its line-end caret
-      // must not share a cache key with a caret editing the rule itself.
-      if (node.name === 'HorizontalRule' && range.head >= node.from && range.head < node.to) return `${node.name}:${node.from}:${node.to}`;
-      if (/^(InlineCode|StrongEmphasis|Emphasis|Strikethrough|Highlight|Link|Image|ATXHeading|SetextHeading|Autolink|QuoteMark|HardBreak|Escape|Entity)/.test(node.name)) return `${node.name}:${node.from}:${node.to}`;
-      if (/^(Paragraph|Document)$/.test(node.name)) break;
+      if (/^(ATX|Setext)Heading/.test(name)) {
+        if (range.from <= to && range.to >= from) parts.push(`${name}:${from}:${to}`);
+        return;
+      }
+      if (/^(Image|HorizontalRule|Escape|Entity|InlineCode|StrongEmphasis|Emphasis|Strikethrough|Highlight|QuoteMark|HardBreak|Autolink|Link)$/.test(name)) {
+        if (range.from <= to && range.to >= from) parts.push(`${name}:${from}:${to}`);
+      }
+    },
+  });
+  return parts.length ? `sel:${parts.join('|')}` : 'sel:plain';
+}
+
+function emptySelectionKey(state: EditorState, tree: ReturnType<typeof syntaxTree>, range: { head: number }) {
+  // Heading source is also disclosed at its line-end caret. Resolve the
+  // left side for that inclusive endpoint, matching activeAtPrefixEnd.
+  for (let node: MarkdownNode | null = tree.resolveInner(range.head, -1); node; node = node.parent) {
+    if (pendingListDash(state, node)) return `pending-list-dash:${node.from}:${node.to}`;
+    if (/^(ATX|Setext)Heading/.test(node.name) && range.head === node.to) return `${node.name}:${node.from}:${node.to}`;
+  }
+  for (let node: MarkdownNode | null = tree.resolveInner(range.head, 1); node; node = node.parent) {
+    if (node.name === 'ListItem') {
+      const marker = node.getChild('ListMark'), task = node.getChild('Task')?.getChild('TaskMarker');
+      if (marker) {
+        const line = state.doc.lineAt(marker.from); let end = task?.to ?? marker.to;
+        while (end < line.to && /[\t ]/.test(state.sliceDoc(end, end + 1))) end++;
+        if (range.head >= marker.from && (range.head < end || (marker.to === end && range.head === end))) return `list-prefix:${marker.from}:${end}`;
+      }
     }
-    return `${state.doc.lineAt(range.head).number}`;
-  }).join(',');
+    // Rule replacement uses a half-open source range. Its line-end caret
+    // must not share a cache key with a caret editing the rule itself.
+    if (node.name === 'HorizontalRule' && range.head >= node.from && range.head < node.to) return `${node.name}:${node.from}:${node.to}`;
+    if (/^(InlineCode|StrongEmphasis|Emphasis|Strikethrough|Highlight|Link|Image|ATXHeading|SetextHeading|Autolink|QuoteMark|HardBreak|Escape|Entity)/.test(node.name)) return `${node.name}:${node.from}:${node.to}`;
+    if (/^(Paragraph|Document)$/.test(node.name)) break;
+  }
+  return `${state.doc.lineAt(range.head).number}`;
+}
+
+function activeLineKey(state: EditorState) {
+  const tree = syntaxTree(state);
+  return state.selection.ranges.map(range => range.empty
+    ? emptySelectionKey(state, tree, range)
+    : nonEmptySelectionKey(state, tree, range)).join(',');
 }
 
 export function markdownMotionVisibilityKey(state: EditorState) {
-  const key = activeLineKey(state);
+  const tree = syntaxTree(state);
+  const key = state.selection.ranges.map(range => range.empty
+    ? emptySelectionKey(state, tree, range)
+    : `selection:${range.from}:${range.to}`).join(',');
   return key.includes(':') ? key : null;
 }

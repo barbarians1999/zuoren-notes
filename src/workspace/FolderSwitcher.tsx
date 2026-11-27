@@ -1,0 +1,231 @@
+import React, { useContext, useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
+import { ArrowLeft, Check, ChevronDown, ChevronRight, Folder, FolderOpen, Plus, X } from 'lucide-react';
+import type { DirectoryListing } from '../types';
+import { filePathKey } from '../pathIdentity.cjs';
+import { buildFolderItems, folderBaseName } from './folderRoots.cjs';
+import { ReducedMotionContext, usePanelMotion } from '../uiMotion';
+import { useOverlayFocus } from '../ui/overlays';
+
+export interface FolderSwitcherProps {
+  roots: string[];
+  activeRoot: string;
+  directory: DirectoryListing | null;
+  rootDirectories: Record<string, string>;
+  disabled?: boolean;
+  onSelectRoot: (rootPath: string) => void;
+  onAddRoot: () => void;
+  onRemoveRoot: (rootPath: string) => void;
+  onNavigate: (directoryPath: string, motion?: 'enter' | 'exit') => void;
+  fileMoveTargetProps: (targetDirectory: string) => HTMLAttributes<HTMLElement>;
+}
+
+export function FolderSwitcher({
+  roots,
+  activeRoot,
+  directory,
+  rootDirectories,
+  disabled = false,
+  onSelectRoot,
+  onAddRoot,
+  onRemoveRoot,
+  onNavigate,
+  fileMoveTargetProps,
+}: FolderSwitcherProps) {
+  const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState({ left: 16, top: 108, maxHeight: 360 });
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const reducedMotion = useContext(ReducedMotionContext);
+  const motion = usePanelMotion(open, reducedMotion, '.975', () => triggerRef.current, 'scale', { enter: '--motion-overlay', exit: '--motion-exit' });
+  const popoverRef = motion.ref as RefObject<HTMLDivElement | null>;
+
+  useOverlayFocus(open && motion.present, popoverRef, {
+    kind: 'popover',
+    onDismiss: () => setOpen(false),
+    returnFocus: () => triggerRef.current,
+  });
+
+  const effectiveRoots = useMemo(() => {
+    if (!activeRoot) return roots;
+    const activeKey = filePathKey(activeRoot);
+    return roots.some(item => filePathKey(item) === activeKey) ? roots : [activeRoot, ...roots];
+  }, [roots, activeRoot]);
+
+  const items = useMemo(() => buildFolderItems(effectiveRoots, rootDirectories), [effectiveRoots, rootDirectories]);
+  const activeKey = filePathKey(activeRoot);
+  const activeItem = items.find(item => filePathKey(item.path) === activeKey) || items[0] || null;
+
+  useLayoutEffect(() => {
+    if (!open || !motion.present) return;
+    const updatePosition = () => {
+      const rect = triggerRef.current?.getBoundingClientRect();
+      if (!rect) return;
+      const width = 248;
+      const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+      const top = Math.min(rect.bottom + 6, Math.max(8, window.innerHeight - 160));
+      const maxHeight = Math.max(140, Math.min(380, window.innerHeight - top - 16));
+      setPosition({ left, top, maxHeight });
+    };
+    updatePosition();
+    const close = () => setOpen(false);
+    const wheel = (event: WheelEvent) => {
+      if (event.target instanceof Node && !popoverRef.current?.contains(event.target)) setOpen(false);
+    };
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('blur', close);
+    window.addEventListener('wheel', wheel, { capture: true, passive: true });
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('blur', close);
+      window.removeEventListener('wheel', wheel, true);
+    };
+  }, [open, motion.present, popoverRef]);
+
+  if (!activeRoot && !items.length) return null;
+
+  const displayName = activeItem?.name || folderBaseName(activeRoot);
+  const showSubfolderNav = !!(activeRoot && directory && directory.parent);
+
+  return (
+    <div className="folder-switcher">
+      <div className="folder-switcher-row">
+        <button
+          ref={triggerRef}
+          type="button"
+          className={'folder-switcher-trigger' + (open ? ' open' : '')}
+          aria-haspopup="listbox"
+          aria-expanded={open}
+          aria-label="切换资料文件夹"
+          title={activeRoot || displayName}
+          disabled={disabled}
+          onClick={() => setOpen(value => !value)}
+        >
+          <FolderOpen size={14} className="ws-folder-icon" />
+          <span className="ws-name">{displayName}</span>
+          {items.length > 1 && <span className="ws-count" aria-label={`共 ${items.length} 个文件夹`}>{items.length}</span>}
+          <ChevronDown size={13} className="ws-chevron" />
+        </button>
+        <button
+          type="button"
+          className="folder-switcher-add"
+          aria-label="添加文件夹"
+          title="添加文件夹"
+          disabled={disabled}
+          onClick={() => { setOpen(false); onAddRoot(); }}
+        >
+          <Plus size={15} />
+        </button>
+      </div>
+
+      {showSubfolderNav && directory && (
+        <div className="folder-navigation">
+          <button
+            {...(directory.parent ? fileMoveTargetProps(directory.parent) : {})}
+            type="button"
+            className="folder-back"
+            aria-label="返回上一级文件夹"
+            title="返回上一级"
+            onClick={() => directory.parent && onNavigate(directory.parent, 'exit')}
+          >
+            <ArrowLeft size={15} />
+          </button>
+          <div className="folder-address" aria-label="当前文件夹地址" title={directory.directory}>
+            <div className="folder-crumbs">
+              {directory.breadcrumbs.map((crumb, index) => (
+                <React.Fragment key={crumb.path}>
+                  {index > 0 && <ChevronRight size={11} className="crumb-separator" />}
+                  <button
+                    {...fileMoveTargetProps(crumb.path)}
+                    type="button"
+                    title={crumb.path}
+                    aria-current={index === directory.breadcrumbs.length - 1 ? 'location' : undefined}
+                    onClick={() => onNavigate(crumb.path, index < directory.breadcrumbs.length - 1 ? 'exit' : undefined)}
+                  >
+                    {crumb.name}
+                  </button>
+                </React.Fragment>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {motion.present && createPortal(
+        <div
+          ref={popoverRef}
+          className="folder-switcher-popover"
+          aria-label="已添加文件夹"
+          aria-hidden={!open}
+          tabIndex={-1}
+          style={{ left: position.left, top: position.top, maxHeight: position.maxHeight }}
+        >
+          <div className="ws-pop-header">
+            <span>已添加文件夹</span>
+            <span>{items.length} 个</span>
+          </div>
+          <div className="ws-pop-list" role="listbox" aria-label="文件夹列表">
+            {items.map(item => {
+              const isActive = filePathKey(item.path) === activeKey;
+              const subtitle = item.duplicate
+                ? (item.lastSubfolderName ? `${item.parentHint} · ${item.lastSubfolderName}` : item.parentHint)
+                : (item.lastSubfolderName ? `上次停在：${item.lastSubfolderName}` : item.parentHint);
+              return (
+                <div
+                  key={item.path}
+                  className={'ws-pop-row' + (isActive ? ' active' : '')}
+                  data-root-path={item.path}
+                >
+                  <button
+                    type="button"
+                    className="ws-pop-select"
+                    role="option"
+                    aria-selected={isActive}
+                    title={item.path}
+                    onClick={() => {
+                      setOpen(false);
+                      onSelectRoot(item.path);
+                    }}
+                  >
+                    <span className="ws-pop-icon" aria-hidden="true">
+                      {isActive ? <Check size={14} /> : <Folder size={14} />}
+                    </span>
+                    <span className="ws-pop-meta">
+                      <span className="ws-pop-title">{item.name}</span>
+                      {subtitle && <span className="ws-pop-sub">{subtitle}</span>}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="ws-pop-remove"
+                    aria-label={`从列表移除 ${item.name}`}
+                    title="从列表移除（不删除硬盘文件）"
+                    onClick={event => {
+                      event.stopPropagation();
+                      if (items.length <= 1 || isActive) setOpen(false);
+                      onRemoveRoot(item.path);
+                    }}
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+          <div className="ws-pop-sep" role="separator" />
+          <button
+            type="button"
+            className="ws-pop-add"
+            onClick={() => {
+              setOpen(false);
+              onAddRoot();
+            }}
+          >
+            <Plus size={14} />
+            <span>添加文件夹…</span>
+          </button>
+        </div>,
+        document.querySelector('.app') || document.body,
+      )}
+    </div>
+  );
+}

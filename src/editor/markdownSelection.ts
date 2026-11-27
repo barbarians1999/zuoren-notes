@@ -22,17 +22,40 @@ export const markdownTextSelection = [
           const start = view.domAtPos(from), end = view.domAtPos(to);
           const range = doc.createRange();
           range.setStart(start.node, start.offset); range.setEnd(end.node, end.offset);
+          if (start.node === end.node && start.node.nodeType === Node.TEXT_NODE) {
+            const parent = start.node.parentElement;
+            if (!parent?.closest('[contenteditable="false"], .cm-widgetBuffer')) {
+              for (const rect of range.getClientRects()) {
+                if (rect.width > 0 && rect.height > 0) markers.push(new RectangleMarker('cm-proseSelectionBackground', rect.left - left, rect.top - top, rect.width, rect.height));
+              }
+            }
+            continue;
+          }
           const ancestor = range.commonAncestorContainer;
           const walker = doc.createTreeWalker(ancestor, NodeFilter.SHOW_TEXT);
-          let node: Node | null = ancestor.nodeType === Node.TEXT_NODE ? ancestor : walker.nextNode();
+          const textRange = doc.createRange();
+          let node: Node | null = null;
+          if (start.node.nodeType === Node.TEXT_NODE && (ancestor === start.node || ancestor.contains(start.node))) {
+            walker.currentNode = start.node;
+            node = start.node;
+          } else {
+            if (start.node.nodeType === Node.ELEMENT_NODE && start.offset < start.node.childNodes.length) {
+              const candidate = start.node.childNodes[start.offset];
+              if (candidate && ancestor.contains(candidate)) walker.currentNode = candidate;
+            }
+            node = ancestor.nodeType === Node.TEXT_NODE ? ancestor : (walker.currentNode.nodeType === Node.TEXT_NODE ? walker.currentNode : walker.nextNode());
+          }
           while (node) {
-            if (range.intersectsNode(node) && !node.parentElement?.closest('[contenteditable="false"], .cm-widgetBuffer')) {
-              const text = doc.createRange();
-              text.selectNodeContents(node);
-              if (text.compareBoundaryPoints(Range.START_TO_START, range) < 0) text.setStart(range.startContainer, range.startOffset);
-              if (text.compareBoundaryPoints(Range.END_TO_END, range) > 0) text.setEnd(range.endContainer, range.endOffset);
-              for (const rect of text.getClientRects()) {
-                if (rect.width > 0 && rect.height > 0) markers.push(new RectangleMarker('cm-proseSelectionBackground', rect.left - left, rect.top - top, rect.width, rect.height));
+            if (range.comparePoint(node, 0) > 0) break;
+            if (range.intersectsNode(node)) {
+              const parent = node.parentElement;
+              if (!parent || parent.classList.contains('cm-line') || !parent.closest('[contenteditable="false"], .cm-widgetBuffer')) {
+                textRange.selectNodeContents(node);
+                if (textRange.compareBoundaryPoints(Range.START_TO_START, range) < 0) textRange.setStart(range.startContainer, range.startOffset);
+                if (textRange.compareBoundaryPoints(Range.END_TO_END, range) > 0) textRange.setEnd(range.endContainer, range.endOffset);
+                for (const rect of textRange.getClientRects()) {
+                  if (rect.width > 0 && rect.height > 0) markers.push(new RectangleMarker('cm-proseSelectionBackground', rect.left - left, rect.top - top, rect.width, rect.height));
+                }
               }
             }
             node = walker.nextNode();

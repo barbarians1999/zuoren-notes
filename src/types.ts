@@ -111,6 +111,8 @@ export interface NoteRead {
 export interface SearchResult extends WorkspaceFile {
   snippet: string;
   line: number;
+  root?: string;
+  rootName?: string;
 }
 
 export interface NoteSaveInput {
@@ -147,6 +149,7 @@ export interface HistoryEntry {
 export interface Settings {
   recentFiles: string[];
   roots: string[];
+  rootDirectories?: Record<string, string>;
   warning?: string;
   settingsReadFailed?: boolean;
   window?: { x?: number; y?: number; width?: number; height?: number };
@@ -248,7 +251,8 @@ export interface ReaderApi {
   getLaunchItems(): Promise<{ root?: string; files: WorkspaceFile[] }>;
   listWorkspace(root: string): Promise<{ files: WorkspaceFile[]; truncated: boolean }>;
   listDirectory(input: { root: string; directory: string }): Promise<DirectoryListing>;
-  chooseWorkspace(): Promise<{ path: string; files: WorkspaceFile[] } | null>;
+  chooseWorkspace(): Promise<{ path: string; files: WorkspaceFile[]; roots?: string[] } | null>;
+  removeWorkspaceRoot(input: { root: string; preserveFiles?: string[] }): Promise<{ roots: string[]; rootDirectories: Record<string, string> }>;
   chooseFiles(): Promise<WorkspaceFile[]>;
   chooseRelocation(input: { pdfId: string; suggestedPath?: string }): Promise<string | null>;
   chooseEpubRelocation(input: { epubId: string }): Promise<string | null>;
@@ -277,7 +281,7 @@ export interface ReaderApi {
   saveAttachment(input: { sourcePath: string; data: Uint8Array; extension?: string; purpose?: 'note-image' }): Promise<string>;
   openImage(path: string): Promise<void>;
   openMarkdownLink(input: { sourcePath: string; href: string }): Promise<boolean>;
-  search(input: { root: string; query: string }): Promise<SearchResult[]>;
+  search(input: { root?: string; roots?: string[]; query: string }): Promise<SearchResult[]>;
   getSettings(): Promise<Settings>;
   getWindowState(): Promise<{ maximized: boolean; fullscreen: boolean }>;
   editClipboard(action: 'cut' | 'copy' | 'paste'): Promise<void>;

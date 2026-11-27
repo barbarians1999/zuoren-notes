@@ -99,6 +99,13 @@
     .epub-annotation-panel,
     .epub-annotation-toggle,
     .settings-popover,
+    .folder-switcher-trigger,
+    .folder-switcher-add,
+    .folder-switcher-popover,
+    .ws-count,
+    .search-scope-switch,
+    .search-scope-switch button,
+    .result-root-tag,
     .find-bar
   ) {
     corner-shape: round;
@@ -730,8 +737,83 @@
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 14%, transparent), var(--glass-shadow);
 }
 
+.app[data-theme^="constructivist"] .folder-switcher {
+  margin-top: 0;
+  gap: 6px;
+}
+
+.app[data-theme^="constructivist"] .folder-switcher-trigger {
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  background-color: var(--card-bg);
+  box-shadow: var(--glass-shadow);
+  transition: border-color var(--motion-feedback) var(--motion-ease-enter), box-shadow var(--motion-feedback) var(--motion-ease-enter), background-color var(--motion-feedback) var(--motion-ease-enter);
+}
+
+.app[data-theme^="constructivist"] .folder-switcher-trigger:hover {
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--glass-border));
+}
+
+.app[data-theme^="constructivist"] .folder-switcher-trigger.open {
+  border-color: color-mix(in srgb, var(--accent) 44%, var(--glass-border));
+  box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--accent) 12%, transparent), var(--glass-shadow);
+}
+
+.app[data-theme^="constructivist"] .folder-switcher-add {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  background-color: var(--liquid-glass-bg);
+  box-shadow: var(--glass-shadow);
+  transition: border-color var(--motion-feedback) var(--motion-ease-enter), background-color var(--motion-feedback) var(--motion-ease-enter), color var(--motion-feedback) var(--motion-ease-enter);
+}
+
+.app[data-theme^="constructivist"] .folder-switcher-add:hover {
+  background-color: var(--card-bg);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--glass-border));
+}
+
+.app[data-theme^="constructivist"] .folder-switcher-popover {
+  border-radius: 16px;
+  border: 1px solid var(--glass-border);
+  background: var(--card-bg);
+  box-shadow: 0 14px 32px rgba(45, 34, 20, 0.14), 0 2px 6px rgba(45, 34, 20, 0.06);
+}
+
+.app[data-theme="constructivist-dark"] .folder-switcher-popover {
+  background: var(--glass-bg-strong);
+  border-color: var(--glass-border);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.48), 0 2px 8px rgba(0, 0, 0, 0.28);
+}
+
+.app[data-theme^="constructivist"] .ws-pop-row:hover {
+  background: var(--pill-hover);
+}
+
+.app[data-theme^="constructivist"] .ws-pop-row.active {
+  background: var(--accent-soft);
+}
+
+.app[data-theme^="constructivist"] .ws-count {
+  background: var(--pill-hover);
+}
+
 .app[data-theme^="constructivist"] .folder-navigation {
   gap: 6px;
+}
+
+.app[data-theme^="constructivist"] .folder-switcher .folder-back {
+  width: 28px;
+  height: 28px;
+}
+
+.app[data-theme^="constructivist"] .folder-switcher .folder-address {
+  height: 28px;
+  padding: 0 9px;
 }
 
 .app[data-theme^="constructivist"] .folder-back,
@@ -743,6 +825,20 @@
   backdrop-filter: var(--liquid-glass-blur);
   -webkit-backdrop-filter: var(--liquid-glass-blur);
   box-shadow: var(--glass-shadow);
+}
+
+.app[data-theme^="constructivist"] .search-scope-switch {
+  background: var(--pill-hover);
+}
+
+.app[data-theme^="constructivist"] .search-scope-switch button.active {
+  background: var(--card-bg);
+  color: var(--accent);
+  box-shadow: 0 1px 2px rgba(34, 28, 22, 0.08);
+}
+
+.app[data-theme="constructivist-dark"] .search-scope-switch button.active {
+  background: var(--mode-pill-active-bg);
 }
 
 .app .section-title {
