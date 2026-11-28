@@ -1,0 +1,17 @@
+{
+  "reason": "Directed Windows verification for 0.5.3 CSS polish removing the sidebar right vertical divider hairline across all themes, fullscreen chrome, multi-folder sidebar, and startup.",
+  "source": [
+    "tests/appearance-smoke.cjs",
+    "tests/fullscreen-chrome-smoke.cjs",
+    "tests/multi-folder-smoke.cjs",
+    "tests/session-startup-smoke.cjs",
+    "tests/themes-smoke.cjs"
+  ],
+  "packaged": [
+    "tests/appearance-smoke.cjs",
+    "tests/fullscreen-chrome-smoke.cjs",
+    "tests/multi-folder-smoke.cjs",
+    "tests/session-startup-smoke.cjs",
+    "tests/themes-smoke.cjs"
+  ]
+}

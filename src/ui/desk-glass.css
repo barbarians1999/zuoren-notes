@@ -713,10 +713,6 @@
   background: transparent;
 }
 
-.app[data-theme^="constructivist"] .body > .sidebar::after {
-  background: var(--glass-edge);
-}
-
 .app[data-theme^="constructivist"] .search {
   height: 36px;
   padding: 0 8px 0 11px;

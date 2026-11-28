@@ -144,7 +144,6 @@
 @media (forced-colors: active) {
   .app .floating-settings > .quiet-action { border: 1px solid CanvasText; }
   .app .body > .sidebar { border-right: 0; }
-  .app .body > .sidebar::after { background: CanvasText; }
   .app .topbar, .app .pane-toolbar, .app .note-workspace-bar { border-bottom: 1px solid CanvasText; }
   .app .note-foot, .app .pdf-status-pill { border: 1px solid CanvasText; }
   .app .pane-toolbar, .app .note-workspace-bar, .app .note-foot { border-color: CanvasText; }
