@@ -34,7 +34,7 @@ export function OutlinePanel({ open, label, items, emptyText, introduction, onSe
     {markerTop !== null && <span className="outline-location-marker" aria-hidden="true" style={{ transform: `translateY(${markerTop}px)` }}/>}
     <div className="outline-title"><span>大纲</span>{onClose && <button type="button" className="outline-close" aria-label={'收起' + label} title="收起大纲" onClick={onClose}><ChevronsRight size={14}/></button>}</div>
     {introduction && <p>{introduction}</p>}
-    {items.length ? items.map(item => <button key={item.id} style={{ paddingLeft: 10 + Math.min(12, Math.max(0, item.depth)) * 10 }}
+    {items.length ? items.map(item => <button key={item.id} style={{ paddingLeft: 14 + Math.min(12, Math.max(0, item.depth)) * 10 }}
       title={item.label} aria-current={item.active ? 'location' : undefined} onClick={event => onSelect(item, { keyboard: event.detail === 0 })}>
       {item.indicator && <small>{item.indicator}</small>}<span>{item.label}</span>
     </button>) : <p>{emptyText}</p>}

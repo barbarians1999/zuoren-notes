@@ -1189,11 +1189,19 @@
 }
 
 .app[data-theme^="constructivist"] .note-group {
+  --outline-width: 186px;
+  --outline-gap: 18px;
   border-radius: var(--card-radius);
   border: 1px solid var(--card-border);
   background: var(--card-bg);
   box-shadow: var(--card-shadow);
   overflow: visible;
+}
+
+.app[data-theme^="constructivist"] .note-group:has(.note-body > .note-outline) {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .app[data-theme^="constructivist"] .note-group > .note-pane {
@@ -1202,13 +1210,14 @@
   background: transparent;
 }
 
-.app[data-theme^="constructivist"] .note-group .note-body:not(:has(> .note-outline)),
-.app[data-theme^="constructivist"] .note-group .note-body:not(:has(> .note-outline)) :is(.note-content, .note-editor-surface, .markdown-source-editor, .cm-editor) {
+.app[data-theme^="constructivist"] .note-group .note-body,
+.app[data-theme^="constructivist"] .note-group .note-body :is(.note-content, .note-editor-surface, .markdown-source-editor, .cm-editor) {
   overflow: visible;
   border-radius: calc(var(--card-radius) - 1px);
 }
 
-.app[data-theme^="constructivist"] .note-group .note-body:not(:has(> .note-outline)) :is(.note-content, .markdown-source-editor) {
+.app[data-theme^="constructivist"] .note-group .note-body:not(:has(> .note-outline)) .note-content,
+.app[data-theme^="constructivist"] .note-group .note-body .markdown-source-editor {
   background: transparent;
 }
 
@@ -1217,7 +1226,7 @@
   outline: none;
 }
 
-.app[data-theme^="constructivist"] .note-group .note-body:not(:has(> .note-outline)) :is(.cm-scroller, .markdown-preview) {
+.app[data-theme^="constructivist"] .note-group .note-body :is(.cm-scroller, .markdown-preview) {
   box-sizing: border-box;
   width: calc(100% + 13px);
   max-width: none;
@@ -1226,13 +1235,23 @@
   clip-path: inset(0 0 0 0 round calc(var(--card-radius) - 1px) 0 0 calc(var(--card-radius) - 1px));
 }
 
-.app[data-theme^="constructivist"] .note-group .note-body:not(:has(> .note-outline)) .markdown-preview {
+.app[data-theme^="constructivist"] .note-group .note-body .markdown-preview {
   padding-right: calc(clamp(30px, 4vw, 64px) + 13px);
 }
 
 .app[data-theme^="constructivist"] .note-group .note-body:has(> .note-outline) {
-  border-radius: calc(var(--card-radius) - 1px);
-  overflow: hidden;
+  border-radius: 0;
+  overflow: visible;
+  gap: var(--outline-gap);
+  background: transparent;
+}
+
+.app[data-theme^="constructivist"] .note-group .note-body:has(> .note-outline) > :is(.note-content, .empty-state) {
+  border-radius: var(--card-radius);
+  border: 1px solid var(--card-border);
+  background: var(--card-bg);
+  box-shadow: var(--card-shadow);
+  overflow: visible;
 }
 
 .app[data-theme^="constructivist"] .note-group + .note-group {
@@ -1251,8 +1270,17 @@
   border-color: color-mix(in srgb, var(--accent) 32%, var(--card-border));
 }
 
+.app[data-theme^="constructivist"] .panes.dual-notes .note-group.active-group:has(.note-body > .note-outline) .note-body > :is(.note-content, .empty-state) {
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--card-border));
+}
+
 .app[data-theme^="constructivist"] .markdown-source-editor .cm-activeLine {
   background-color: transparent !important;
+}
+
+.app[data-theme^="constructivist"] .note-pane:has(.note-body > .note-outline) > :is(.find-bar, .note-image-paste-status) {
+  margin-right: calc(var(--outline-width) + var(--outline-gap));
+  margin-bottom: 8px;
 }
 
 .app[data-theme^="constructivist"] .note-foot {
@@ -1271,11 +1299,28 @@
   font-variant-numeric: tabular-nums;
 }
 
+.app[data-theme^="constructivist"] .note-pane:has(.note-body > .note-outline) > .note-foot {
+  right: calc(var(--outline-width) + var(--outline-gap) + 18px);
+}
+
 /* 5. 大纲抽屉、EPUB 与各类浮动浮层统一轻量柔光语言 */
 .app[data-theme^="constructivist"] :is(.note-outline, .pdf-outline) {
-  border-left: 1px solid var(--card-border);
-  background: color-mix(in srgb, var(--surface-subtle) 65%, var(--card-bg));
-  padding: 12px 8px;
+  width: var(--outline-width, 186px);
+  border-left: 0;
+  background: transparent;
+  padding: 8px 2px 16px 2px;
+}
+
+.app[data-theme^="constructivist"] :is(.note-outline.pdf-outline, .note-outline.epub-outline) {
+  width: min(var(--outline-width, 186px), 40%);
+}
+
+.app[data-theme^="constructivist"] :is(.note-outline, .pdf-outline) .outline-title {
+  padding: 4px 6px 10px 8px;
+}
+
+.app[data-theme^="constructivist"] :is(.note-outline, .pdf-outline) .outline-location-marker {
+  left: 6px;
 }
 
 .app[data-theme^="constructivist"] :is(.note-outline, .pdf-outline) button {
@@ -1322,9 +1367,27 @@
   overflow: hidden;
 }
 
+.app[data-theme^="constructivist"] .epub-pane:has(.epub-outline) {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.app[data-theme^="constructivist"] .epub-pane:has(.epub-outline) .epub-content-row {
+  gap: 12px;
+}
+
 .app[data-theme^="constructivist"] .epub-reader-shell {
   padding: 0;
   background: var(--surface);
+}
+
+.app[data-theme^="constructivist"] .epub-pane:has(.epub-outline) .epub-reader-shell {
+  border-radius: var(--card-radius);
+  border: 1px solid var(--card-border);
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
 }
 
 .app[data-theme^="constructivist"] .epub-annotation-panel {
