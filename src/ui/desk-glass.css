@@ -1,10 +1,10 @@
 /* 版式 B（浮岛宣纸与轻量毛玻璃）视觉层 */
 
 .app {
-  --chrome-rail-width: 64px;
+  --chrome-rail-width: 0px;
   --chrome-topbar-height: 54px;
-  --app-sidebar-width: 218px;
-  --topbar-cap-w: 206px;
+  --app-sidebar-width: 240px;
+  --topbar-cap-w: 228px;
   --radius: 14px;
   --card-radius: 18px;
   --glass-bg: #f9f9f7;
@@ -73,8 +73,8 @@
 /* 恢复悬浮胶囊、轨道的真圆弧圆角（保留新建方圆按钮、左侧列表大弧度方圆形及工作区卡片连续曲率 squircle） */
 @supports (corner-shape: round) {
   .app[data-theme^="constructivist"] :is(
-    .left-rail,
-    .left-rail button:not(.new-note-action),
+    .topbar .sidebar-toggle,
+    .floating-settings > .quiet-action,
     .layout-tabs,
     .layout-tabs button,
     .pdf-doc-pill,
@@ -100,7 +100,8 @@
     .epub-annotation-toggle,
     .settings-popover,
     .folder-switcher-trigger,
-    .folder-switcher-add,
+    .folder-switcher .new-note-action,
+    .section-inline-action,
     .folder-switcher-popover,
     .ws-count,
     .search-scope-switch,
@@ -112,80 +113,73 @@
   }
 }
 
-/* 1. 左侧浮动液态玻璃图标条（半圆端盖悬浮，与顶栏首行平齐） */
-.app[data-theme^="constructivist"] .left-rail {
-  width: 50px;
-  min-width: 50px;
-  height: calc(100% - 28px);
-  margin: 12px 0 16px 14px;
-  padding: 7px 6px 8px;
-  gap: 6px;
-  border-right: 0;
+/* 1. 顶部左上侧栏开关与左下角悬浮设置胶囊 */
+.app[data-theme^="constructivist"] .topbar .sidebar-toggle {
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  min-height: 38px;
+  border-radius: 999px !important;
   border: 1px solid var(--glass-border);
-  border-radius: 999px;
-  background-color: var(--liquid-glass-bg);
+  background-color: var(--liquid-glass-bg) !important;
   background-image: var(--liquid-glass-sheen);
   backdrop-filter: var(--liquid-glass-blur);
   -webkit-backdrop-filter: var(--liquid-glass-blur);
   box-shadow: var(--glass-shadow);
   color: var(--rail-icon);
-  z-index: 25;
+  transition: background-color var(--motion-feedback) var(--motion-ease-enter), color var(--motion-feedback) var(--motion-ease-enter), border-color var(--motion-feedback) var(--motion-ease-enter);
 }
 
-.app .left-rail > button,
-.app .left-rail .settings-menu > button {
-  width: 34px;
-  height: 34px;
-  border-radius: 999px;
-  color: var(--rail-icon);
-  transition: background-color var(--motion-feedback) var(--motion-ease-enter), color var(--motion-feedback) var(--motion-ease-enter), transform var(--motion-feedback) var(--motion-ease-enter), box-shadow var(--motion-feedback) var(--motion-ease-enter);
-}
-
-.app .left-rail > button:not(.new-note-action):hover,
-.app .left-rail .settings-menu > button:hover {
-  background: var(--pill-hover);
+.app[data-theme^="constructivist"] .topbar .sidebar-toggle:hover {
+  background-color: var(--card-bg) !important;
   color: var(--text);
 }
 
-.app .left-rail button.sidebar-toggle.active {
-  background: color-mix(in srgb, var(--accent) 11%, transparent);
+.app[data-theme^="constructivist"] .topbar .sidebar-toggle.active {
   color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 26%, var(--glass-border));
 }
 
-.app[data-theme^="constructivist"] .left-rail .new-note-action {
-  background: var(--accent) var(--coral-grad) !important;
-  color: #ffffff !important;
-  border-radius: 13px;
-  box-shadow: var(--coral-glow);
+.app[data-theme^="constructivist"] .floating-settings {
+  left: 16px;
+  bottom: 16px;
 }
 
-@supports (corner-shape: squircle) {
-  .app[data-theme^="constructivist"] .left-rail .new-note-action {
-    corner-shape: squircle;
-  }
-}
-
-.app[data-theme^="constructivist"] .left-rail .new-note-action:hover {
-  background: var(--accent) var(--coral-grad) !important;
-  color: #ffffff !important;
-  filter: brightness(1.06);
-}
-
-.app .left-rail .rail-sep,
-.app .left-rail .left-rail-divider {
-  width: 18px;
-  height: 1px;
-  margin: 2px 0;
-  background: var(--glass-edge);
+.app[data-theme^="constructivist"] .floating-settings > .quiet-action {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
   border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  background-color: var(--liquid-glass-bg) !important;
+  background-image: var(--liquid-glass-sheen);
+  backdrop-filter: var(--liquid-glass-blur);
+  -webkit-backdrop-filter: var(--liquid-glass-blur);
+  box-shadow: var(--glass-shadow);
+  color: var(--text-muted);
+  transition: background-color var(--motion-feedback) var(--motion-ease-enter), color var(--motion-feedback) var(--motion-ease-enter), border-color var(--motion-feedback) var(--motion-ease-enter);
 }
 
-.app .left-rail .settings-popover {
-  left: calc(100% + 10px);
-  bottom: 0;
+.app[data-theme^="constructivist"] .floating-settings > .quiet-action:hover {
+  background-color: var(--card-bg) !important;
+  color: var(--text);
 }
 
-/* 2. 顶部无界悬空胶囊条：模式切换 + PDF 题名/动作 + 笔记标签与窗控 */
+.app[data-theme^="constructivist"] .floating-settings > .quiet-action[aria-expanded="true"] {
+  background-color: var(--card-bg) !important;
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--accent) 32%, var(--glass-border));
+}
+
+.app[data-theme^="constructivist"] .floating-settings .settings-popover {
+  left: 0;
+  bottom: calc(100% + 10px);
+  top: auto;
+  right: auto;
+}
+
+/* 2. 顶部无界悬空胶囊条：侧栏开关 + 模式切换 + PDF 题名/动作 + 笔记标签与窗控 */
 .app .app-shell-right {
   min-width: 0;
   overflow: visible;
@@ -197,7 +191,7 @@
   z-index: 30;
   height: var(--chrome-topbar-height);
   min-height: var(--chrome-topbar-height);
-  padding: 12px 16px 4px 12px;
+  padding: 12px 16px 4px 16px;
   gap: 10px;
   background: transparent;
   border-bottom: 0;
@@ -208,6 +202,7 @@
   width: var(--topbar-cap-w);
   flex: none;
   padding: 0;
+  gap: 8px;
   border-right: 0;
   background: transparent;
   display: flex;
@@ -220,7 +215,9 @@
 }
 
 .app[data-theme^="constructivist"] .topbar .layout-tabs {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
+  width: auto;
   height: 38px;
   padding: 3.5px;
   gap: 3px;
@@ -234,6 +231,7 @@
 }
 
 .app[data-sidebar="closed"] .topbar .layout-tabs {
+  flex: none;
   width: auto;
   min-width: 176px;
 }
@@ -651,8 +649,9 @@
   color: var(--accent);
 }
 
-.app[data-theme^="constructivist"] .topbar :is(.workspace-icon-action, .workspace-mode-switch button, .pdf-top-actions button, .document-tab > button, .layout-tabs button):focus-visible,
-.app[data-theme^="constructivist"] .left-rail button:focus-visible,
+.app[data-theme^="constructivist"] .topbar :is(.sidebar-toggle, .workspace-icon-action, .workspace-mode-switch button, .pdf-top-actions button, .document-tab > button, .layout-tabs button):focus-visible,
+.app[data-theme^="constructivist"] .floating-settings button:focus-visible,
+.app[data-theme^="constructivist"] .section-inline-action:focus-visible,
 .app[data-theme^="constructivist"] .pdf-bottom-dock button:focus-visible {
   outline: 2px solid color-mix(in srgb, var(--accent) 68%, transparent);
   outline-offset: -1px;
@@ -695,7 +694,7 @@
 .app[data-theme^="constructivist"] .body {
   flex: 1;
   min-height: 0;
-  padding: 8px 16px 16px 12px;
+  padding: 8px 16px 16px 16px;
   gap: 12px;
   overflow: visible;
   background: transparent;
@@ -761,20 +760,33 @@
   box-shadow: 0 0 0 2.5px color-mix(in srgb, var(--accent) 12%, transparent), var(--glass-shadow);
 }
 
-.app[data-theme^="constructivist"] .folder-switcher-add {
+.app[data-theme^="constructivist"] .folder-switcher .new-note-action {
   width: 34px;
   height: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  border: 0;
   border-radius: 999px;
-  border: 1px solid var(--glass-border);
-  background-color: var(--liquid-glass-bg);
-  box-shadow: var(--glass-shadow);
-  transition: border-color var(--motion-feedback) var(--motion-ease-enter), background-color var(--motion-feedback) var(--motion-ease-enter), color var(--motion-feedback) var(--motion-ease-enter);
+  background: var(--accent) var(--coral-grad) !important;
+  color: #ffffff !important;
+  box-shadow: var(--coral-glow);
+  transition: filter var(--motion-feedback) var(--motion-ease-enter), box-shadow var(--motion-feedback) var(--motion-ease-enter);
 }
 
-.app[data-theme^="constructivist"] .folder-switcher-add:hover {
-  background-color: var(--card-bg);
-  color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 30%, var(--glass-border));
+.app[data-theme^="constructivist"] .folder-switcher .new-note-action:hover {
+  background: var(--accent) var(--coral-grad) !important;
+  color: #ffffff !important;
+  filter: brightness(1.06);
+}
+
+.app[data-theme^="constructivist"] .section-inline-action {
+  border-radius: 999px;
+  color: var(--text-faint);
+}
+
+.app[data-theme^="constructivist"] .section-inline-action:hover {
+  background: var(--pill-hover) !important;
+  color: var(--accent) !important;
 }
 
 .app[data-theme^="constructivist"] .folder-switcher-popover {
@@ -850,7 +862,7 @@
 
 .app[data-theme^="constructivist"] .file-list {
   margin: 0 -8px;
-  padding: 4px 8px 16px;
+  padding: 4px 8px 56px;
   gap: 4px;
   scrollbar-width: auto;
   -webkit-mask-image: linear-gradient(to bottom, transparent 0px, #000 6px, #000 calc(100% - 10px), transparent 100%);
@@ -1337,6 +1349,11 @@
   box-shadow: var(--glass-shadow);
 }
 
+.app[data-theme^="constructivist"][data-sidebar="closed"] .epub-annotation-panel {
+  left: 58px;
+  max-width: calc(100% - 74px);
+}
+
 .app[data-theme^="constructivist"] .epub-annotation-toggle {
   width: auto;
   min-height: 28px;
@@ -1433,19 +1450,15 @@
   z-index: 29;
 }
 
-.app[data-theme^="constructivist"][data-fullscreen="true"] .left-rail {
-  position: absolute;
-  inset: 0 auto 0 0;
-  --chrome-hide-x: calc(-100% - 14px);
-  background-color: var(--liquid-glass-bg);
-  background-image: var(--liquid-glass-sheen);
-}
-
 .app[data-theme^="constructivist"][data-fullscreen="true"] .topbar {
   position: absolute;
-  inset: 0 0 auto var(--chrome-rail-width);
+  inset: 0 0 auto 0;
   --chrome-hide-y: calc(-100% - 6px);
   background: transparent;
+}
+
+.app[data-theme^="constructivist"][data-fullscreen="true"] .floating-settings {
+  --chrome-hide-y: calc(100% + 24px);
 }
 
 .app[data-theme^="constructivist"][data-fullscreen="true"] :is(.pdf-top-bar, .pdf-doc-pill) {
@@ -1457,14 +1470,14 @@
 }
 
 .app[data-theme^="constructivist"][data-fullscreen="true"] .body > .sidebar {
-  margin: -12px -10px -16px calc(var(--chrome-rail-width) - 14px);
+  margin: -12px -10px -16px -10px;
   padding: calc(var(--chrome-topbar-height) + 8px) 10px 0 10px;
 }
 
 @media (max-width: 1120px) {
   .app[data-sidebar="open"] {
-    --app-sidebar-width: 176px;
-    --topbar-cap-w: 164px;
+    --app-sidebar-width: 204px;
+    --topbar-cap-w: 192px;
   }
   .app .topbar-mode-cap {
     width: var(--topbar-cap-w);
@@ -1543,15 +1556,21 @@
 
 @media (max-width: 720px) {
   .app[data-sidebar="open"] {
-    --app-sidebar-width: 158px;
-    --topbar-cap-w: 144px;
+    --app-sidebar-width: 184px;
+    --topbar-cap-w: 172px;
   }
   .app[data-theme^="constructivist"] .topbar {
-    padding: 10px 12px 4px 10px;
+    padding: 10px 12px 4px 12px;
     gap: 6px;
   }
+  .app[data-theme^="constructivist"] .topbar .sidebar-toggle {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    min-height: 34px;
+  }
   .app[data-theme^="constructivist"] .body {
-    padding: 8px 14px 14px 10px;
+    padding: 8px 14px 14px 12px;
     gap: 8px;
   }
   .app[data-theme^="constructivist"] .body > .sidebar {
@@ -1604,24 +1623,9 @@
 }
 
 @media (max-width: 540px) {
-  .app[data-theme^="constructivist"] .left-rail {
-    width: 42px;
-    min-width: 42px;
-    height: calc(100% - 22px);
-    margin: 10px 0 12px 8px;
-    padding: 6px 4px 7px;
-    gap: 5px;
-  }
-  .app .left-rail > button,
-  .app .left-rail .settings-menu > button {
-    width: 30px;
-    height: 30px;
-    min-width: 30px;
-    min-height: 30px;
-  }
   .app[data-sidebar="open"] {
-    --app-sidebar-width: 140px;
-    --topbar-cap-w: 124px;
+    --app-sidebar-width: 164px;
+    --topbar-cap-w: 152px;
   }
   .app[data-theme^="constructivist"] .topbar {
     padding: 10px 8px 4px 8px;

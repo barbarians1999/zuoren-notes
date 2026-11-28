@@ -53,9 +53,9 @@
   --md-quote-step: .8em;
   --md-quote-width: 3px;
   --radius: 10px;
-  --chrome-rail-width: 48px;
-  --app-sidebar-width: 208px;
-  --topbar-cap-w: 172px;
+  --chrome-rail-width: 0px;
+  --app-sidebar-width: 240px;
+  --topbar-cap-w: 228px;
   --win-controls-w: 132px;
   --chrome-topbar-height: 44px;
   --chrome-note-row-height: 44px;
@@ -89,7 +89,7 @@ button {
 }
 
 .app .topbar button,
-.app .left-rail button,
+.app .floating-settings button,
 .app .body > .sidebar button,
 .pane-toolbar button,
 .pdf-tools button,
@@ -103,7 +103,7 @@ button {
 }
 
 .app .topbar button:hover,
-.app .left-rail button:hover,
+.app .floating-settings button:hover,
 .app .body > .sidebar button:hover,
 .pane-toolbar button:hover,
 .pdf-tools button:hover,
@@ -113,7 +113,7 @@ button {
 .toast button:hover { background: var(--hover); }
 
 .app .topbar button:active,
-.app .left-rail button:active,
+.app .floating-settings button:active,
 .app .body > .sidebar button:active,
 .pane-toolbar button:active,
 .pdf-tools button:active,
@@ -123,7 +123,7 @@ button {
 .toast button:active { transform: none; }
 
 .app .topbar button:disabled,
-.app .left-rail button:disabled,
+.app .floating-settings button:disabled,
 .app .body > .sidebar button:disabled,
 .pane-toolbar button:disabled,
 .pdf-tools button:disabled,
@@ -133,7 +133,7 @@ button {
 .toast button:disabled { cursor: not-allowed; opacity: .45; }
 
 .app .topbar button:focus-visible,
-.app .left-rail button:focus-visible,
+.app .floating-settings button:focus-visible,
 .app .body > .sidebar button:focus-visible,
 .pane-toolbar button:focus-visible,
 .pdf-tools button:focus-visible,
@@ -183,38 +183,16 @@ input:focus-visible, textarea:focus-visible, [role="separator"]:focus-visible {
   background: var(--surface-muted);
 }
 
-.left-rail {
-  width: var(--chrome-rail-width);
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 6px;
-  padding: 5px 0 10px;
-  background: var(--rail-bg, var(--surface-subtle));
-  border-right: 1px solid var(--line);
-  z-index: calc(var(--chrome-topbar-layer) + 1);
-  -webkit-app-region: drag;
-  user-select: none;
+.settings-menu.floating-settings {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: calc(var(--chrome-topbar-layer) + 5);
+  -webkit-app-region: no-drag;
 }
 
-.left-rail button,
-.left-rail .settings-popover { -webkit-app-region: no-drag; }
-
-.rail-sep,
-.left-rail-divider {
-  width: 22px;
-  height: 1px;
-  margin: 2px 0;
-  background: var(--line);
-  flex: none;
-}
-
-.rail-spacer { flex: 1; min-height: 8px; }
-
-.left-rail .sidebar-toggle,
-.left-rail .quiet-action {
+.floating-settings > .quiet-action,
+.topbar .sidebar-toggle {
   width: 34px;
   height: 34px;
   min-width: 34px;
@@ -226,30 +204,11 @@ input:focus-visible, textarea:focus-visible, [role="separator"]:focus-visible {
   color: var(--text-muted);
 }
 
-.left-rail .sidebar-toggle:hover,
-.left-rail .quiet-action:hover,
-.left-rail .sidebar-toggle[aria-expanded="true"] {
+.floating-settings > .quiet-action:hover,
+.topbar .sidebar-toggle:hover,
+.topbar .sidebar-toggle[aria-expanded="true"] {
   background: transparent !important;
   color: var(--accent);
-}
-
-.left-rail .new-note-action {
-  width: 34px;
-  height: 34px;
-  min-width: 34px;
-  min-height: 34px;
-  padding: 0;
-  display: grid;
-  place-items: center;
-  border-radius: var(--control-radius);
-  background: var(--action-bg, var(--accent)) !important;
-  color: var(--on-action, var(--on-accent)) !important;
-  box-shadow: 0 2px 6px color-mix(in srgb, var(--accent) 22%, transparent);
-}
-
-.left-rail .new-note-action:hover {
-  background: var(--action-hover, var(--accent-hover)) !important;
-  color: var(--on-action, var(--on-accent)) !important;
 }
 
 .app-shell-right {
@@ -279,6 +238,7 @@ input:focus-visible, textarea:focus-visible, [role="separator"]:focus-visible {
   height: 100%;
   display: flex;
   align-items: center;
+  gap: 6px;
   padding: 0 10px;
 }
 
@@ -395,13 +355,15 @@ input:focus-visible, textarea:focus-visible, [role="separator"]:focus-visible {
   box-shadow: 0 14px 38px rgba(0, 0, 0, .16);
 }
 
-.left-rail .settings-popover {
+.floating-settings .settings-popover {
   top: auto;
-  bottom: 0;
-  left: calc(100% + 10px);
+  bottom: calc(100% + 10px);
+  left: 0;
   right: auto;
-  width: min(292px, calc(100vw - 84px));
-  max-width: calc(100vw - 84px);
+  width: min(292px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 88px);
+  overflow-y: auto;
 }
 
 .settings-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
@@ -423,8 +385,8 @@ input:focus-visible, textarea:focus-visible, [role="separator"]:focus-visible {
 .note-font-control select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .note-font-control small { grid-column: 1 / -1; color: var(--text-faint); font-size: 11px; line-height: 1.45; }
 @media (max-width: 360px) {
-  .app .left-rail .settings-popover .note-font-control { grid-template-columns: minmax(0, 1fr); }
-  .app .left-rail .settings-popover .note-font-control select { width: 100%; min-width: 0; }
+  .app .floating-settings .settings-popover .note-font-control { grid-template-columns: minmax(0, 1fr); }
+  .app .floating-settings .settings-popover .note-font-control select { width: 100%; min-width: 0; }
 }
 
 .settings-section { margin-top: 11px; padding-top: 10px; border-top: 1px solid var(--line); }
@@ -630,18 +592,25 @@ input:focus-visible, textarea:focus-visible, [role="separator"]:focus-visible {
 .folder-switcher-trigger .ws-chevron { flex: none; color: var(--text-faint); transition: transform var(--motion-feedback) var(--motion-ease-enter); }
 .folder-switcher-trigger.open .ws-chevron { transform: rotate(180deg); color: var(--accent); }
 
-.folder-switcher-add {
+.folder-switcher .new-note-action {
   width: 34px;
   height: 34px;
+  min-width: 34px;
+  min-height: 34px;
   flex: none;
   display: grid;
   place-items: center;
   padding: 0;
-  border: 1px solid var(--line-strong);
   border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--text-muted);
+  background: var(--action-bg, var(--accent)) !important;
+  color: var(--on-action, var(--on-accent)) !important;
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--accent) 22%, transparent);
   cursor: pointer;
+}
+
+.folder-switcher .new-note-action:hover {
+  background: var(--action-hover, var(--accent-hover)) !important;
+  color: var(--on-action, var(--on-accent)) !important;
 }
 
 .folder-switcher-popover {
@@ -816,6 +785,28 @@ input:focus-visible, textarea:focus-visible, [role="separator"]:focus-visible {
 }
 
 .section-title.after-address { margin-top: 11px; }
+
+.section-title-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.section-inline-action {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  color: var(--text-muted);
+}
+
+.section-inline-action:hover {
+  color: var(--accent) !important;
+}
 
 .file-list {
   min-height: 0;
@@ -1834,7 +1825,7 @@ input:focus-visible, textarea:focus-visible, [role="separator"]:focus-visible {
 
 @media (max-width: 1120px) {
   .brand { width: auto; }
-  .app[data-sidebar="open"] { --topbar-cap-w: 168px; --app-sidebar-width: 168px; }
+  .app[data-sidebar="open"] { --topbar-cap-w: 192px; --app-sidebar-width: 204px; }
   .app[data-sidebar="open"] .topbar-mode-cap { width: var(--app-sidebar-width); padding: 0 6px; }
   .app[data-sidebar="open"] .layout-tabs button { padding: 4px 5px; font-size: 11px; }
   .top-actions .action-label { display: none; }
@@ -2166,26 +2157,16 @@ input:focus-visible, textarea:focus-visible, [role="separator"]:focus-visible {
   .theme-swatch { corner-shape: round; }
 }
 .app[data-theme^="constructivist"] .topbar { background: var(--topbar-bg, var(--chrome)); border-bottom-color: var(--line); }
-.app[data-theme^="constructivist"] .left-rail { background: var(--rail-bg, var(--surface-subtle)); border-right-color: var(--line); }
-/* Scope contrasting chrome ink to topbar/rail controls, never settings popover. */
+/* Scope contrasting chrome ink to topbar/floating controls, never settings popover. */
 .app[data-theme^="constructivist"] .topbar :is(
-  .layout-tabs button:not(.active), .window-controls > button
-),
-.app[data-theme^="constructivist"] .left-rail :is(
-  .sidebar-toggle, .quiet-action
+  .sidebar-toggle, .layout-tabs button:not(.active), .window-controls > button
 ) { color: var(--topbar-text); }
 .app[data-theme^="constructivist"] .topbar :is(
-  .layout-tabs button:not(.active), .window-controls > button
-):hover,
-.app[data-theme^="constructivist"] .left-rail :is(
-  .sidebar-toggle, .quiet-action
+  .sidebar-toggle, .layout-tabs button:not(.active), .window-controls > button
 ):hover { background: transparent !important; color: var(--topbar-hover); }
 .app[data-theme^="constructivist"] .topbar .window-controls .window-close:active { color: var(--topbar-hover); }
 .app[data-theme="constructivist-paper"] .topbar :is(
-  .layout-tabs button, .window-controls > button
-):focus-visible,
-.app[data-theme="constructivist-paper"] .left-rail :is(
-  .sidebar-toggle, .quiet-action
+  .sidebar-toggle, .layout-tabs button, .window-controls > button
 ):focus-visible { outline-color: var(--topbar-text); }
 .app[data-theme^="constructivist"] .layout-tabs button.active {
   background: var(--mode-bg);
@@ -2218,18 +2199,18 @@ input:focus-visible, textarea:focus-visible, [role="separator"]:focus-visible {
 .app[data-theme^="constructivist"] .pdf-page-slot { box-shadow: 0 2px 10px rgba(0, 0, 0, .06); }
 .app[data-theme="constructivist-dark"] .pdf-page-slot { box-shadow: 0 4px 16px rgba(0, 0, 0, .42); }
 .app[data-theme^="constructivist"] .top-actions .new-note-action,
-.app[data-theme^="constructivist"] .left-rail .new-note-action,
+.app[data-theme^="constructivist"] .folder-switcher .new-note-action,
 .app[data-theme^="constructivist"] .primary {
   background: var(--action-bg) !important;
   color: var(--on-action) !important;
 }
 .app[data-theme^="constructivist"] .top-actions .new-note-action:hover,
-.app[data-theme^="constructivist"] .left-rail .new-note-action:hover,
+.app[data-theme^="constructivist"] .folder-switcher .new-note-action:hover,
 .app[data-theme^="constructivist"] .primary:hover { background: var(--action-hover) !important; }
 .app[data-theme^="constructivist"] .file-icon.epub { background: var(--epub-icon-bg); color: var(--epub-icon-text); }
 .app[data-theme="constructivist-dark"] .topbar { border-bottom-color: var(--line); }
 .app[data-theme="constructivist-dark"] :is(
-  .search, .folder-address, .folder-switcher-trigger, .folder-switcher-add, .folder-switcher-popover, .settings-popover, .file-context-menu,
+  .search, .folder-address, .folder-switcher-trigger, .folder-switcher-popover, .settings-popover, .file-context-menu,
   .selection-toolbar, .selection-actions, .pdf-text-actions, .pdf-annotation-menu,
   .epub-selection-actions, .epub-search-panel, .annotation-list, .toast,
   .inline-undo, .markdown-source-editor pre, .cm-md-code-block
@@ -2254,20 +2235,19 @@ input:focus-visible, textarea:focus-visible, [role="separator"]:focus-visible {
 .fullscreen-reveal-edge { position: absolute; inset: 0 0 auto; height: 8px; z-index: var(--chrome-reveal-edge-layer); -webkit-app-region: no-drag; }
 .app[data-fullscreen="true"] .main,
 .app[data-fullscreen="true"] .pdf-pane { position: relative; }
-.app[data-fullscreen="true"] .left-rail { position: absolute; inset: 0 auto 0 0; background: var(--rail-bg, var(--surface-subtle)); -webkit-app-region: no-drag; }
-.app[data-fullscreen="true"] .topbar { position: absolute; inset: 0 0 auto var(--chrome-rail-width); background: var(--topbar-bg, var(--chrome)); -webkit-app-region: no-drag; }
-.app[data-fullscreen="true"] .body > .sidebar { margin-left: var(--chrome-rail-width); padding-top: calc(var(--chrome-topbar-height) + 10px); }
-.app[data-fullscreen="true"] .left-rail { --chrome-hide-x: -100%; }
+.app[data-fullscreen="true"] .topbar { position: absolute; inset: 0 0 auto 0; background: var(--topbar-bg, var(--chrome)); -webkit-app-region: no-drag; }
+.app[data-fullscreen="true"] .body > .sidebar { margin-left: 0; padding-top: calc(var(--chrome-topbar-height) + 10px); }
+.app[data-fullscreen="true"] .floating-settings { --chrome-hide-y: calc(100% + 24px); }
 .app[data-fullscreen="true"] .topbar { --chrome-hide-y: -100%; }
-.app[data-fullscreen="true"][data-chrome-visible="false"] .topbar { opacity: 0; transform: translateY(var(--chrome-hide-y)); pointer-events: none; }
-.app[data-fullscreen="true"][data-chrome-visible="false"] .left-rail { opacity: 0; transform: translateX(var(--chrome-hide-x)); pointer-events: none; }
+.app[data-fullscreen="true"][data-chrome-visible="false"] .topbar,
+.app[data-fullscreen="true"][data-chrome-visible="false"] .floating-settings { opacity: 0; transform: translateY(var(--chrome-hide-y)); pointer-events: none; }
 .app[data-theme^="constructivist"] .workspace-mode-switch button.active:hover { color: var(--accent); background: transparent; }
 
 /* Short linear motion, without animating editor/reader geometry. */
-.app[data-fullscreen="true"] :is(.topbar, .left-rail) {
+.app[data-fullscreen="true"] :is(.topbar, .floating-settings) {
   transition: transform var(--motion-layout) var(--motion-ease-enter), opacity var(--motion-panel) linear;
 }
-.app[data-fullscreen="true"][data-chrome-visible="false"] :is(.topbar, .left-rail) {
+.app[data-fullscreen="true"][data-chrome-visible="false"] :is(.topbar, .floating-settings) {
   transition: transform var(--motion-layout) var(--motion-ease-exit), opacity var(--motion-panel) linear 40ms;
 }
 .motion-preference { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 12px; cursor: pointer; }
@@ -2295,25 +2275,25 @@ input:focus-visible, textarea:focus-visible, [role="separator"]:focus-visible {
 .cm-md-image-error { outline: 1px dashed var(--text-faint); }
 .cm-md-inline-code-content { border-radius: 3px; padding: .06em .28em; background: color-mix(in srgb, var(--accent) 9%, var(--surface)); color: var(--accent); white-space: pre-wrap; }
 
-/* Keep quiet topbar and rail hit areas still; feedback belongs to their glyphs. */
-.app .topbar :is(.window-controls > button),
-.app .left-rail :is(.sidebar-toggle, .quiet-action) {
+/* Keep quiet topbar and floating hit areas still; feedback belongs to their glyphs. */
+.app .topbar :is(.sidebar-toggle, .window-controls > button),
+.app .floating-settings > .quiet-action {
   background: transparent !important;
   transition: color var(--motion-feedback) var(--motion-ease-enter), background-color 0s, transform 0s;
 }
-.app .topbar :is(.window-controls > button):hover,
-.app .left-rail :is(.sidebar-toggle, .quiet-action):hover {
+.app .topbar :is(.sidebar-toggle, .window-controls > button):hover,
+.app .floating-settings > .quiet-action:hover {
   background: transparent !important;
   color: var(--accent);
 }
-.app .topbar :is(.window-controls > button):active,
-.app .left-rail :is(.sidebar-toggle, .quiet-action):active { transform: none; }
-.app .topbar :is(.window-controls > button) > :is(svg, .action-label, span),
-.app .left-rail :is(.sidebar-toggle, .quiet-action) > :is(svg, .action-label, span) {
+.app .topbar :is(.sidebar-toggle, .window-controls > button):active,
+.app .floating-settings > .quiet-action:active { transform: none; }
+.app .topbar :is(.sidebar-toggle, .window-controls > button) > :is(svg, .action-label, span),
+.app .floating-settings > .quiet-action > :is(svg, .action-label, span) {
   transition: color var(--motion-feedback) var(--motion-ease-enter), transform var(--motion-press) var(--motion-ease-enter);
 }
-.app[data-motion="full"] .topbar :is(.window-controls > button):not(:disabled):active > :is(svg, .action-label, span),
-.app[data-motion="full"] .left-rail :is(.sidebar-toggle, .quiet-action):not(:disabled):active > :is(svg, .action-label, span) { transform: scale(1.025); }
+.app[data-motion="full"] .topbar :is(.sidebar-toggle, .window-controls > button):not(:disabled):active > :is(svg, .action-label, span),
+.app[data-motion="full"] .floating-settings > .quiet-action:not(:disabled):active > :is(svg, .action-label, span) { transform: scale(1.025); }
 .app .topbar .layout-tabs button { transition: background-color 0s, color var(--motion-feedback) var(--motion-ease-enter), transform 0s; }
 .app .topbar .layout-tabs button:not(.active):hover { background: transparent !important; color: var(--accent); }
 .app .topbar .layout-tabs:not([data-pill-motion="true"]) button.active:hover { background: var(--mode-bg, var(--accent-soft)) !important; color: var(--on-mode, var(--accent)); }
@@ -2322,11 +2302,11 @@ input:focus-visible, textarea:focus-visible, [role="separator"]:focus-visible {
 .app .topbar .layout-tabs button > span { display: inline-block; }
 .app .topbar .layout-tabs button > span { transition: color var(--motion-feedback) var(--motion-ease-enter), transform var(--motion-press) var(--motion-ease-enter); }
 .app[data-motion="full"] .topbar .layout-tabs button:not(:disabled):active > span { transform: scale(1.025); }
-.app .left-rail .new-note-action { transition: background-color 0s, border-color 0s; }
-.app .left-rail .new-note-action:hover { background: var(--action-hover, var(--accent-hover)) !important; color: var(--on-action, var(--on-accent)); }
-.app .left-rail .new-note-action:active { transform: none !important; }
-.app[data-motion="full"] .left-rail .new-note-action:not(:disabled):active > :is(svg, span) { transform: scale(1.025); }
-.app .left-rail .new-note-action > :is(svg, span) { transition: transform var(--motion-press) var(--motion-ease-enter); }
+.app .folder-switcher .new-note-action { transition: background-color 0s, border-color 0s; }
+.app .folder-switcher .new-note-action:hover { background: var(--action-hover, var(--accent-hover)) !important; color: var(--on-action, var(--on-accent)); }
+.app .folder-switcher .new-note-action:active { transform: none !important; }
+.app[data-motion="full"] .folder-switcher .new-note-action:not(:disabled):active > :is(svg, span) { transform: scale(1.025); }
+.app .folder-switcher .new-note-action > :is(svg, span) { transition: transform var(--motion-press) var(--motion-ease-enter); }
 
 /* Subtle surface separation keeps navigation calm without heavy borders. */
 .app .topbar { border-bottom: 1px solid var(--line); }

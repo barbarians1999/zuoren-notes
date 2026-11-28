@@ -1,7 +1,7 @@
 /* Shared controls use refined rounded geometry with consistent hit targets. */
 .app { --control-height: 32px; --control-compact: 28px; --control-radius: 9px; --control-gap: 4px; }
 /* Preserve mounted editors and their measurements until session restoration settles. */
-.app[data-session-ready="false"] > :is(.left-rail, .app-shell-right) { visibility: hidden; }
+.app[data-session-ready="false"] > :is(.app-shell-right, .floating-settings) { visibility: hidden; }
 .app :is(.workspace-icon-action, .workspace-mode-switch button, .pdf-navigation button, .pdf-top-actions button, .epub-header-actions button, .epub-navigation > button) {
   min-height: var(--control-height); border-radius: 10px; gap: var(--control-gap);
   transition: color var(--motion-feedback) var(--motion-ease-enter), background-color var(--motion-feedback) var(--motion-ease-enter), transform var(--motion-feedback) var(--motion-ease-enter);
@@ -82,7 +82,7 @@
 }
 .app .file-context-menu { transform-origin: top left; }
 .app .settings-popover { transform-origin: top right; }
-.app .left-rail .settings-popover { transform-origin: bottom left; }
+.app .floating-settings .settings-popover { transform-origin: bottom left; }
 
 .app .panes { position: relative; }
 .app .splitter { width: 12px; min-width: 12px; background: transparent; touch-action: none; z-index: 20; }
@@ -142,7 +142,7 @@
 }
 
 @media (forced-colors: active) {
-  .app .left-rail { border-right: 1px solid CanvasText; }
+  .app .floating-settings > .quiet-action { border: 1px solid CanvasText; }
   .app .body > .sidebar { border-right: 0; }
   .app .body > .sidebar::after { background: CanvasText; }
   .app .topbar, .app .pane-toolbar, .app .note-workspace-bar { border-bottom: 1px solid CanvasText; }

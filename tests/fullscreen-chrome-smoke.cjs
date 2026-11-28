@@ -100,38 +100,44 @@ test('fullscreen chrome reveals without resizing readers and preserves settings,
     assert.equal(await page.getByRole('button', { name: '退出全屏', exact: true }).locator('svg.lucide-minimize-2').count(), 1, 'fullscreen exit uses inward arrows');
     assert.equal(await page.getByRole('button', { name: '退出全屏', exact: true }).locator('svg.lucide-maximize-2').count(), 0);
     const chromeLayout = await page.evaluate(() => {
-      for (const el of document.querySelectorAll('.topbar, .left-rail')) for (const animation of el.getAnimations()) animation.finish();
+      for (const el of document.querySelectorAll('.topbar, .floating-settings')) for (const animation of el.getAnimations()) animation.finish();
       const topbar = document.querySelector('.topbar');
-      const leftRail = document.querySelector('.left-rail');
+      const floatingSettings = document.querySelector('.floating-settings');
       const closeBtn = document.querySelector('.window-controls .window-close');
       const exitBtn = document.querySelector('.window-controls button[aria-label="退出全屏"]');
       const body = document.querySelector('.body');
       const sidebarSearch = document.querySelector('.body > .sidebar .search');
       const topbarBox = topbar.getBoundingClientRect();
-      const leftRailBox = leftRail.getBoundingClientRect();
+      const settingsBox = floatingSettings.getBoundingClientRect();
       const closeBox = closeBtn.getBoundingClientRect();
       const exitBox = exitBtn.getBoundingClientRect();
       const bodyBox = body.getBoundingClientRect();
       const searchBox = sidebarSearch.getBoundingClientRect();
       return {
+        leftRailCount: document.querySelectorAll('.left-rail').length,
         topbarPosition: getComputedStyle(topbar).position,
+        topbarLeft: topbarBox.left,
         topbarRight: topbarBox.right,
         closeRight: closeBox.right,
         exitRight: exitBox.right,
         bodyTop: bodyBox.top,
         searchLeft: searchBox.left,
-        leftRailRight: leftRailBox.right,
+        settingsWidth: settingsBox.width,
+        settingsHeight: settingsBox.height,
         searchTop: searchBox.top,
         topbarBottom: topbarBox.bottom,
         innerWidth: window.innerWidth,
       };
     });
+    assert.equal(chromeLayout.leftRailCount, 0, 'streamlined layout removes legacy left-rail');
     assert.equal(chromeLayout.topbarPosition, 'absolute', 'fullscreen topbar overlays rather than consuming flex height');
+    assert.ok(chromeLayout.topbarLeft <= 1, 'fullscreen topbar starts at left edge');
     assert.ok(chromeLayout.topbarRight <= chromeLayout.innerWidth + 0.5, 'fullscreen topbar stays within viewport');
     assert.ok(chromeLayout.closeRight <= chromeLayout.innerWidth - 4, 'fullscreen close button stays inside viewport');
     assert.ok(chromeLayout.exitRight <= chromeLayout.innerWidth - 4, 'fullscreen exit button stays inside viewport');
     assert.ok(chromeLayout.bodyTop <= 1, 'fullscreen body begins at top edge without a 54px dead strip');
-    assert.ok(chromeLayout.searchLeft >= chromeLayout.leftRailRight + 4, 'fullscreen left rail does not overlap open sidebar');
+    assert.ok(chromeLayout.searchLeft >= 10, 'fullscreen open sidebar aligns cleanly with left padding');
+    assert.ok(chromeLayout.settingsWidth > 0 && chromeLayout.settingsHeight > 0, 'floating settings remains accessible when chrome is visible');
     assert.ok(chromeLayout.searchTop >= chromeLayout.topbarBottom + 2, 'fullscreen revealed topbar does not overlap open sidebar');
     const exit = await page.evaluate(() => {
       const root = document.querySelector('.app'), top = document.querySelector('.topbar');

@@ -1,0 +1,23 @@
+{
+  "reason": "Directed Windows verification for 0.5.2 covering streamlined 2-column layout without left-rail, topbar sidebar toggle, single dropdown add-folder entry, folder-switcher new-note button, inline new-folder action, floating bottom-left settings button across all three themes, fullscreen chrome, and startup/stability.",
+  "source": [
+    "tests/appearance-smoke.cjs",
+    "tests/chrome-interaction-smoke.cjs",
+    "tests/fullscreen-chrome-smoke.cjs",
+    "tests/multi-folder-smoke.cjs",
+    "tests/note-tabs-smoke.cjs",
+    "tests/session-startup-smoke.cjs",
+    "tests/stability-smoke.cjs",
+    "tests/themes-smoke.cjs"
+  ],
+  "packaged": [
+    "tests/appearance-smoke.cjs",
+    "tests/chrome-interaction-smoke.cjs",
+    "tests/fullscreen-chrome-smoke.cjs",
+    "tests/multi-folder-smoke.cjs",
+    "tests/note-tabs-smoke.cjs",
+    "tests/session-startup-smoke.cjs",
+    "tests/stability-smoke.cjs",
+    "tests/themes-smoke.cjs"
+  ]
+}

@@ -15,6 +15,7 @@ export interface FolderSwitcherProps {
   disabled?: boolean;
   onSelectRoot: (rootPath: string) => void;
   onAddRoot: () => void;
+  onNewNote: () => void;
   onRemoveRoot: (rootPath: string) => void;
   onNavigate: (directoryPath: string, motion?: 'enter' | 'exit') => void;
   fileMoveTargetProps: (targetDirectory: string) => HTMLAttributes<HTMLElement>;
@@ -28,6 +29,7 @@ export function FolderSwitcher({
   disabled = false,
   onSelectRoot,
   onAddRoot,
+  onNewNote,
   onRemoveRoot,
   onNavigate,
   fileMoveTargetProps,
@@ -81,7 +83,35 @@ export function FolderSwitcher({
     };
   }, [open, motion.present, popoverRef]);
 
-  if (!activeRoot && !items.length) return null;
+  if (!activeRoot && !items.length) {
+    return (
+      <div className="folder-switcher">
+        <div className="folder-switcher-row">
+          <button
+            type="button"
+            className="folder-switcher-trigger empty-root-trigger"
+            aria-label="添加文件夹"
+            title="添加文件夹"
+            disabled={disabled}
+            onClick={() => onAddRoot()}
+          >
+            <FolderOpen size={14} className="ws-folder-icon" />
+            <span className="ws-name">添加文件夹…</span>
+          </button>
+          <button
+            type="button"
+            className="new-note-action folder-switcher-new-note"
+            aria-label="新笔记"
+            title="新笔记"
+            disabled={disabled}
+            onClick={() => onNewNote()}
+          >
+            <Plus size={16} />
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const displayName = activeItem?.name || folderBaseName(activeRoot);
   const showSubfolderNav = !!(activeRoot && directory && directory.parent);
@@ -107,13 +137,13 @@ export function FolderSwitcher({
         </button>
         <button
           type="button"
-          className="folder-switcher-add"
-          aria-label="添加文件夹"
-          title="添加文件夹"
+          className="new-note-action folder-switcher-new-note"
+          aria-label="新笔记"
+          title="新笔记"
           disabled={disabled}
-          onClick={() => { setOpen(false); onAddRoot(); }}
+          onClick={() => { setOpen(false); onNewNote(); }}
         >
-          <Plus size={15} />
+          <Plus size={16} />
         </button>
       </div>
 

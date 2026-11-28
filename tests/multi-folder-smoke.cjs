@@ -51,8 +51,13 @@ test('multi-folder switcher supports switching, subfolder memory, cross-folder s
     app = started.app;
     let page = started.page;
 
-    // 1. Approach A: At root, folder-navigation is hidden and switcher shows active name + count 3
+    // 1. Streamlined 2-column chrome + Approach A: no left-rail, no 打开文件 button, single add-folder in dropdown
     await page.locator('.folder-switcher-trigger').waitFor();
+    assert.equal(await page.locator('.left-rail').count(), 0, 'legacy left rail is removed');
+    assert.equal(await page.getByRole('button', { name: '打开文件', exact: true }).count(), 0, 'open file button is removed');
+    assert.equal(await page.getByRole('button', { name: '添加文件夹', exact: true }).count(), 0, 'add folder button lives solely inside dropdown');
+    assert.equal(await page.getByRole('button', { name: '新笔记', exact: true }).count(), 1, 'new note button moves beside folder switcher');
+    assert.equal(await page.getByRole('button', { name: '新建文件夹', exact: true }).count(), 1, 'new folder button moves inline in section header');
     assert.equal(await page.locator('.folder-switcher-trigger .ws-name').innerText(), 'notes');
     assert.equal(await page.locator('.folder-switcher-trigger .ws-count').innerText(), '3');
     assert.equal(await page.locator('.folder-navigation').count(), 0, 'root hides subfolder navigation row');

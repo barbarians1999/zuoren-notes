@@ -13,7 +13,7 @@ import { ConflictDialog, UnsavedDialog, ReaderUnsavedDialog, TrashConfirmation }
 import { reader, NOTE_BODY_FONTS, type Layout, type ThemePreference, type NoteBodyFont, type ActivePdf, type ActiveEpub, type FileContextMenu, type InlineEntryEdit, type FindCommand } from './readerContext';
 import React, { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ChevronRight, Copy, FileText, Folder, FolderOpen, FolderPlus, Maximize2, Minimize2, Minus, Monitor, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings2, Square, X } from 'lucide-react';
+import { ChevronRight, Copy, Folder, FolderOpen, FolderPlus, Maximize2, Minimize2, Minus, Monitor, PanelLeftClose, PanelLeftOpen, Search, Settings2, Square, X } from 'lucide-react';
 import { diagnostics } from './diagnostics.cjs';
 import { LatestRequest } from './asyncRequest.cjs';
 import { SessionWriter } from './sessionWriter.cjs';
@@ -989,77 +989,10 @@ function App() {
   return <ReducedMotionContext.Provider value={motionReduced}><div ref={appMotionRef} className="app" inert={!sessionReady || workspace.committing} aria-busy={!sessionReady || workspace.committing} data-session-ready={sessionReady} data-motion={motionReduced ? 'reduced' : 'full'} data-edit-motion={editMotion && !motionReduced ? 'soft' : 'off'} data-delete-echo={editMotion && deleteEcho && !motionReduced ? 'on' : 'off'} data-theme={resolvedTheme} data-fullscreen={windowState.fullscreen} data-layout={layout} data-sidebar={sidebar ? 'open' : 'closed'} style={{ '--reading-size': `${readingSize}px`, '--note-body-font': NOTE_BODY_FONTS[noteBodyFont], '--note-source-font': NOTE_BODY_FONTS[noteBodyFont] } as React.CSSProperties}>
     <style>{NOTE_FONT_FACES_CSS}</style>
     {windowState.fullscreen && <div className="fullscreen-reveal-edge" aria-hidden="true"/>}
-    <aside className="left-rail" aria-label="快捷工具栏">
-      <button className={'icon-button sidebar-toggle' + (sidebar ? ' active' : '')} aria-label={sidebar ? '收起资料栏' : '展开资料栏'} aria-pressed={sidebar} title={sidebar ? '收起资料栏' : '展开资料栏'} onClick={() => setSidebar(value => !value)}>{sidebar ? <PanelLeftClose size={17}/> : <PanelLeftOpen size={17}/>}</button>
-      <span className="rail-sep" aria-hidden="true"/>
-      <button className="new-note-action" aria-label="新笔记" title="新笔记" onClick={() => beginInline('note')}><Plus size={18}/></button>
-      <button className="quiet-action" aria-label="新建文件夹" title="新建文件夹" onClick={() => beginInline('folder')}><FolderPlus size={17}/></button>
-      <div className="left-rail-divider" role="separator"/>
-      <button className="quiet-action" aria-label="打开文件" title="打开文件" onClick={() => void openFiles()}><FileText size={17}/></button>
-      <button className="quiet-action" aria-label="打开文件夹" title="打开文件夹" onClick={openWorkspace}><FolderOpen size={17}/></button>
-      <span className="rail-spacer" aria-hidden="true"/>
-      <div className="settings-menu" ref={settingsRef}>
-        <button className="quiet-action" aria-label="设置" aria-expanded={settingsOpen} aria-haspopup="dialog" title="设置" onClick={() => setSettingsOpen(value => !value)}><Settings2 size={17}/></button>
-        {settingsMotion.present && <div ref={settingsMotion.ref as React.RefObject<HTMLDivElement | null>} className="settings-popover" role="dialog" aria-label="阅读设置" tabIndex={-1} aria-hidden={!settingsOpen}>
-          <div className="settings-heading"><div><b>正文大小</b></div><strong>{readingSize}px</strong></div>
-          <div className="font-size-control">
-            <button aria-label="减小正文字体" title="减小" disabled={readingSize <= 14} onClick={() => setReadingSize(size => Math.max(14, size - 1))}>A−</button>
-            <input aria-label="正文字体大小" type="range" min="14" max="28" step="1" value={readingSize} onChange={event => setReadingSize(Number(event.target.value))}/>
-            <button aria-label="增大正文字体" title="增大" disabled={readingSize >= 28} onClick={() => setReadingSize(size => Math.min(28, size + 1))}>A＋</button>
-          </div>
-          <button className="reset-reading-size" disabled={readingSize === 18} onClick={() => setReadingSize(18)}>恢复默认 18px</button>
-          <label className="note-font-control">
-            <span>正文字体</span>
-            <select aria-label="Markdown 正文字体" value={noteBodyFont} onChange={event => setNoteBodyFont(event.target.value as NoteBodyFont)}>
-              <option value="default">默认</option>
-              <option value="fangsong">字体管家仿宋</option>
-              <option value="songti">宋体</option>
-              <option value="hanyi-shufang-55w">汉仪书仿55W</option>
-            </select>
-          </label>
-          <div className="settings-section">
-            <span className="settings-section-title">外观</span>
-            <div className="theme-options" role="group" aria-label="外观主题">
-              {([
-                ['constructivist', '极简纯白', <span className="theme-swatch" style={{ background: 'linear-gradient(135deg, #ffffff 55%, #f4f4f2 55%)', borderColor: '#d0d0ca' }}/>],
-                ['constructivist-paper', '温润宣纸', <span className="theme-swatch" style={{ background: 'linear-gradient(135deg, #fefcf8 55%, #f5f2eb 55%)', borderColor: '#d8d2c6' }}/>],
-                ['constructivist-dark', '深墨夜读', <span className="theme-swatch" style={{ background: 'linear-gradient(135deg, #1b1c20 55%, #141518 55%)', borderColor: '#5a5d66' }}/>],
-                ['system', '跟随系统', <Monitor size={15}/>],
-              ] as const).map(([value, label, icon]) => <button key={value} className={themePreference === value ? 'active' : ''} aria-pressed={themePreference === value} onClick={() => setThemePreference(value)}>{icon}<span>{label}</span></button>)}
-            </div>
-            <label className="motion-preference"><input type="checkbox" checked={motionReduced} disabled={systemReduced} onChange={event => setReduceMotion(event.target.checked)}/><span>减少动效</span>{systemReduced && <small>系统已启用</small>}</label>
-            <label className="motion-preference"><input type="checkbox" checked={editMotion} disabled={motionReduced} onChange={event => setEditMotion(event.target.checked)}/><span>输入光标动效</span><small>试验</small></label>
-            <label className="motion-preference"><input type="checkbox" checked={deleteEcho} disabled={motionReduced || !editMotion} onChange={event => setDeleteEcho(event.target.checked)}/><span>删除淡出残影</span><small>试验</small></label>
-          </div>
-          <div className="settings-section">
-            <button className="settings-row" title="F11 切换全屏；全屏时移到顶边显示工具栏，F6 聚焦工具栏" onClick={() => { setSettingsOpen(false); void reader().windowControl('fullscreen'); }}>{windowState.fullscreen ? <Minimize2 size={16}/> : <Maximize2 size={16}/>}<span>全屏阅读</span><small>{windowState.fullscreen ? '退出' : '进入'} · F11</small></button>
-          </div>
-          <details className="settings-section settings-shortcuts">
-            <summary>快捷键</summary>
-            <dl className="shortcut-list">
-              <div className="shortcut-row"><dt>保存笔记</dt><dd><kbd>Ctrl+S</kbd></dd></div>
-              <div className="shortcut-row"><dt>查找 / 替换</dt><dd><kbd>Ctrl+F</kbd> / <kbd>Ctrl+H</kbd></dd></div>
-              <div className="shortcut-row"><dt>切换 / 关闭标签</dt><dd><kbd>Ctrl+Tab</kbd> / <kbd>Ctrl+W</kbd></dd></div>
-              <div className="shortcut-row"><dt>从磁盘刷新</dt><dd><kbd>F5</kbd></dd></div>
-              <div className="shortcut-row"><dt>全屏阅读</dt><dd><kbd>F11</kbd></dd></div>
-            </dl>
-          </details>
-          <details className="settings-section settings-about">
-            <summary>关于</summary>
-            <div className="about-content">
-              <b>{appInfo?.name || '左人笔记'}</b>
-              <div className="about-version">
-                <span>版本 {appInfo?.version || '读取中…'}</span>
-                <a href="https://github.com/barbarians1999/zuoren-notes" target="_blank" rel="noopener noreferrer">GitHub 仓库</a>
-              </div>
-            </div>
-          </details>
-        </div>}
-      </div>
-    </aside>
     <div className="app-shell-right">
       <header className="topbar">
         <div className="topbar-mode-cap">
+          <button className={'icon-button sidebar-toggle' + (sidebar ? ' active' : '')} aria-label={sidebar ? '收起资料栏' : '展开资料栏'} aria-pressed={sidebar} title={sidebar ? '收起资料栏' : '展开资料栏'} onClick={() => setSidebar(value => !value)}>{sidebar ? <PanelLeftClose size={17}/> : <PanelLeftOpen size={17}/>}</button>
           {layoutTabs}
         </div>
         <div ref={splitHeaderRef} className={'note-workspace-bar' + (epubVisible ? ' with-epub' : '') + (layout === 'split' ? ' reader-note-row' : '')} aria-label="资料标签与操作" style={{ '--split-at': `${splitAt}%`, '--split-ratio': splitAt / 100 } as React.CSSProperties}>
@@ -1102,11 +1035,18 @@ function App() {
           disabled={workspace.committing}
           onSelectRoot={nextRoot => void switchWorkspaceRoot(nextRoot)}
           onAddRoot={() => void openWorkspace()}
+          onNewNote={() => beginInline('note')}
           onRemoveRoot={targetRoot => void removeWorkspaceRoot(targetRoot)}
           onNavigate={(targetDir, motion) => void loadDirectory(root, targetDir, motion)}
           fileMoveTargetProps={fileMoveUi.targetProps}
         />
-        <div className={'section-title ' + (root ? 'after-address' : '')}><span>{root ? '当前文件夹' : '最近文件'}</span><span>{root ? visibleDirectory.length : visibleRecent.length}</span></div>
+        <div className={'section-title ' + (root ? 'after-address' : '')}>
+          <span>{root ? '当前文件夹' : '最近文件'}</span>
+          <span className="section-title-actions">
+            <span>{root ? visibleDirectory.length : visibleRecent.length}</span>
+            {root && <button type="button" className="section-inline-action" aria-label="新建文件夹" title="新建文件夹" disabled={workspace.committing} onClick={() => beginInline('folder')}><FolderPlus size={14}/></button>}
+          </span>
+        </div>
         {fileMoveUi.panel}
         <div key={directoryMotion?.sequence ?? 0} {...fileMoveUi.listProps} className="file-list" data-folder-motion={directoryMotion?.active ? directoryMotion.direction : undefined}>
           {inlineEntryEdit && inlineEntryEdit.kind !== 'rename' && <div className="file-row inline-entry-row"><span className={inlineEntryEdit.kind === 'folder' ? 'folder-icon' : 'file-icon md'}>{inlineEntryEdit.kind === 'folder' ? <Folder size={17}/> : 'MD'}</span><input ref={inlineEntryInputRef} className="inline-entry-input" aria-label={inlineEntryEdit.kind === 'folder' ? '新文件夹名称' : '新笔记名称'} value={inlineEntryEdit.value} disabled={inlineEntryEdit.busy} onChange={event => setInlineEntryEdit(value => value && ({ ...value, value: event.target.value }))} onKeyDown={event => { if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return; if (event.key === 'Enter') void commitInline(); if (event.key === 'Escape') setInlineEntryEdit(null); }} />{inlineEntryEdit.error && <small className="inline-entry-error">{inlineEntryEdit.error}</small>}</div>}{root ? visibleDirectory.map((entry, index) => {
@@ -1148,6 +1088,64 @@ function App() {
         </div>
       </main>
     </div>
+    </div>
+    <div className="settings-menu floating-settings" ref={settingsRef}>
+      <button className="quiet-action" aria-label="设置" aria-expanded={settingsOpen} aria-haspopup="dialog" title="设置" onClick={() => setSettingsOpen(value => !value)}><Settings2 size={16}/></button>
+      {settingsMotion.present && <div ref={settingsMotion.ref as React.RefObject<HTMLDivElement | null>} className="settings-popover" role="dialog" aria-label="阅读设置" tabIndex={-1} aria-hidden={!settingsOpen}>
+        <div className="settings-heading"><div><b>正文大小</b></div><strong>{readingSize}px</strong></div>
+        <div className="font-size-control">
+          <button aria-label="减小正文字体" title="减小" disabled={readingSize <= 14} onClick={() => setReadingSize(size => Math.max(14, size - 1))}>A−</button>
+          <input aria-label="正文字体大小" type="range" min="14" max="28" step="1" value={readingSize} onChange={event => setReadingSize(Number(event.target.value))}/>
+          <button aria-label="增大正文字体" title="增大" disabled={readingSize >= 28} onClick={() => setReadingSize(size => Math.min(28, size + 1))}>A＋</button>
+        </div>
+        <button className="reset-reading-size" disabled={readingSize === 18} onClick={() => setReadingSize(18)}>恢复默认 18px</button>
+        <label className="note-font-control">
+          <span>正文字体</span>
+          <select aria-label="Markdown 正文字体" value={noteBodyFont} onChange={event => setNoteBodyFont(event.target.value as NoteBodyFont)}>
+            <option value="default">默认</option>
+            <option value="fangsong">字体管家仿宋</option>
+            <option value="songti">宋体</option>
+            <option value="hanyi-shufang-55w">汉仪书仿55W</option>
+          </select>
+        </label>
+        <div className="settings-section">
+          <span className="settings-section-title">外观</span>
+          <div className="theme-options" role="group" aria-label="外观主题">
+            {([
+              ['constructivist', '极简纯白', <span className="theme-swatch" style={{ background: 'linear-gradient(135deg, #ffffff 55%, #f4f4f2 55%)', borderColor: '#d0d0ca' }}/>],
+              ['constructivist-paper', '温润宣纸', <span className="theme-swatch" style={{ background: 'linear-gradient(135deg, #fefcf8 55%, #f5f2eb 55%)', borderColor: '#d8d2c6' }}/>],
+              ['constructivist-dark', '深墨夜读', <span className="theme-swatch" style={{ background: 'linear-gradient(135deg, #1b1c20 55%, #141518 55%)', borderColor: '#5a5d66' }}/>],
+              ['system', '跟随系统', <Monitor size={15}/>],
+            ] as const).map(([value, label, icon]) => <button key={value} className={themePreference === value ? 'active' : ''} aria-pressed={themePreference === value} onClick={() => setThemePreference(value)}>{icon}<span>{label}</span></button>)}
+          </div>
+          <label className="motion-preference"><input type="checkbox" checked={motionReduced} disabled={systemReduced} onChange={event => setReduceMotion(event.target.checked)}/><span>减少动效</span>{systemReduced && <small>系统已启用</small>}</label>
+          <label className="motion-preference"><input type="checkbox" checked={editMotion} disabled={motionReduced} onChange={event => setEditMotion(event.target.checked)}/><span>输入光标动效</span><small>试验</small></label>
+          <label className="motion-preference"><input type="checkbox" checked={deleteEcho} disabled={motionReduced || !editMotion} onChange={event => setDeleteEcho(event.target.checked)}/><span>删除淡出残影</span><small>试验</small></label>
+        </div>
+        <div className="settings-section">
+          <button className="settings-row" title="F11 切换全屏；全屏时移到顶边显示工具栏，F6 聚焦工具栏" onClick={() => { setSettingsOpen(false); void reader().windowControl('fullscreen'); }}>{windowState.fullscreen ? <Minimize2 size={16}/> : <Maximize2 size={16}/>}<span>全屏阅读</span><small>{windowState.fullscreen ? '退出' : '进入'} · F11</small></button>
+        </div>
+        <details className="settings-section settings-shortcuts">
+          <summary>快捷键</summary>
+          <dl className="shortcut-list">
+            <div className="shortcut-row"><dt>保存笔记</dt><dd><kbd>Ctrl+S</kbd></dd></div>
+            <div className="shortcut-row"><dt>查找 / 替换</dt><dd><kbd>Ctrl+F</kbd> / <kbd>Ctrl+H</kbd></dd></div>
+            <div className="shortcut-row"><dt>切换 / 关闭标签</dt><dd><kbd>Ctrl+Tab</kbd> / <kbd>Ctrl+W</kbd></dd></div>
+            <div className="shortcut-row"><dt>从磁盘刷新</dt><dd><kbd>F5</kbd></dd></div>
+            <div className="shortcut-row"><dt>全屏阅读</dt><dd><kbd>F11</kbd></dd></div>
+          </dl>
+        </details>
+        <details className="settings-section settings-about">
+          <summary>关于</summary>
+          <div className="about-content">
+            <b>{appInfo?.name || '左人笔记'}</b>
+            <div className="about-version">
+              <span>版本 {appInfo?.version || '读取中…'}</span>
+              <a href="https://github.com/barbarians1999/zuoren-notes" target="_blank" rel="noopener noreferrer">GitHub 仓库</a>
+            </div>
+          </div>
+        </details>
+      </div>}
     </div>
     <ContextMenu open={!!fileContextMenu} x={fileContextMenu?.x ?? 0} y={fileContextMenu?.y ?? 0} returnFocus={fileMenuTrigger.current} label="文件操作" onClose={() => setFileContextMenu(null)}>
       {fileContextMenu && <>
