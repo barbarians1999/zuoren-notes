@@ -1,0 +1,21 @@
+{
+  "reason": "Directed Windows verification for 0.5.5 covering nested ordered-list caret placement, Chrome-style live pointer tab dragging, solid-card file-list dragging, neutral sidebar-toggle border, and removal of the static search hint tag across all themes.",
+  "source": [
+    "tests/chrome-interaction-smoke.cjs",
+    "tests/list-alignment-smoke.cjs",
+    "tests/markdown-prefix-smoke.cjs",
+    "tests/markdown-presentation-smoke.cjs",
+    "tests/multi-folder-smoke.cjs",
+    "tests/note-tabs-smoke.cjs",
+    "tests/themes-smoke.cjs"
+  ],
+  "packaged": [
+    "tests/chrome-interaction-smoke.cjs",
+    "tests/list-alignment-smoke.cjs",
+    "tests/markdown-prefix-smoke.cjs",
+    "tests/markdown-presentation-smoke.cjs",
+    "tests/multi-folder-smoke.cjs",
+    "tests/note-tabs-smoke.cjs",
+    "tests/themes-smoke.cjs"
+  ]
+}

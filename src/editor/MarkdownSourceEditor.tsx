@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Compartment, EditorState, Prec, type Extension } from '@codemirror/state';
-import { EditorView, keymap } from '@codemirror/view';
+import { EditorView, ViewPlugin, keymap } from '@codemirror/view';
 import { indentWithTab, historyField } from '@codemirror/commands';
 import { basicSetup } from 'codemirror';
 import { defaultHighlightStyle, HighlightStyle, indentUnit, syntaxHighlighting } from '@codemirror/language';
@@ -52,29 +52,40 @@ export function MarkdownSourceEditor({ notePath, onView, onSelectionChange, shou
       if (view.dom.style.getPropertyValue('--md-list-space-width') !== value) view.dom.style.setProperty('--md-list-space-width', value);
     };
     const measureListPrefixIndent = (view: EditorView) => {
+      const clearIndent = () => {
+        if (view.dom.style.getPropertyValue('--md-list-prefix-indent')) {
+          view.dom.style.removeProperty('--md-list-prefix-indent');
+        }
+        if (view.dom.style.getPropertyValue('--md-list-prefix-align')) {
+          view.dom.style.removeProperty('--md-list-prefix-align');
+        }
+      };
       const prefixes = view.dom.querySelectorAll<HTMLElement>('.cm-md-list-prefix');
-      if (!prefixes.length) return;
-      const style = getComputedStyle(view.contentDOM);
-      const desiredGap = parseFloat(style.fontSize) / 2;
-      for (const prefix of prefixes) {
-        const walker = document.createTreeWalker(prefix, NodeFilter.SHOW_TEXT);
-        let lastText: Text | null = null, lastOffset = -1;
-        while (walker.nextNode()) {
-          const text = walker.currentNode as Text;
-          for (let index = 0; index < text.length; index++) if (/\S/.test(text.data[index])) { lastText = text; lastOffset = index; }
-        }
-        if (!lastText) continue;
-        const range = document.createRange(); range.setStart(lastText, lastOffset); range.setEnd(lastText, lastOffset + 1);
-        const prefixStyle = getComputedStyle(prefix);
-        const bodyLeft = prefix.getBoundingClientRect().right + (parseFloat(prefixStyle.marginRight) || 0);
-        const adjustment = Math.min(0, bodyLeft - range.getBoundingClientRect().right - desiredGap);
-        const value = adjustment < -0.25 ? `${adjustment}px` : '';
-        if (prefix.style.textIndent !== value) {
-          if (value) prefix.style.textIndent = value;
-          else prefix.style.removeProperty('text-indent');
-        }
+      if (prefixes.length !== 1) { clearIndent(); return; }
+      const prefix = prefixes[0];
+      const walker = document.createTreeWalker(prefix, NodeFilter.SHOW_TEXT);
+      let lastText: Text | null = null, lastOffset = -1;
+      while (walker.nextNode()) {
+        const text = walker.currentNode as Text;
+        for (let index = 0; index < text.length; index++) if (/\S/.test(text.data[index])) { lastText = text; lastOffset = index; }
+      }
+      if (!lastText) { clearIndent(); return; }
+      clearIndent();
+      const range = document.createRange(); range.setStart(lastText, lastOffset); range.setEnd(lastText, lastOffset + 1);
+      const prefixStyle = getComputedStyle(prefix);
+      const bodyLeft = prefix.getBoundingClientRect().right + (parseFloat(prefixStyle.marginRight) || 0);
+      const adjustment = Math.min(0, bodyLeft - range.getBoundingClientRect().right - parseFloat(getComputedStyle(view.contentDOM).fontSize) / 2);
+      if (adjustment < -0.25) {
+        view.dom.style.setProperty('--md-list-prefix-align', 'left');
+        view.dom.style.setProperty('--md-list-prefix-indent', `${adjustment}px`);
       }
     };
+    const listPrefixIndentPlugin = ViewPlugin.define(() => ({
+      docViewUpdate(current) { measureListPrefixIndent(current); },
+      update(update) {
+        if (update.geometryChanged || update.docChanged || update.selectionSet) measureListPrefixIndent(update.view);
+      },
+    }));
     const measureListSpace = (view: EditorView) => {
       measureListSpaceVar(view);
       measureListPrefixIndent(view);
@@ -95,7 +106,7 @@ export function MarkdownSourceEditor({ notePath, onView, onSelectionChange, shou
         Prec.highest(markdownTypedFormat(() => `${shared.current.document.documentId.current}:${shared.current.tab.id}`,
           message => messageCallback.current(message))),
         markdownImagePaste(() => shared.current.document, message => messageCallback.current(message)),
-        markdownClipboard, documentViewSetup, markdownSyntax(), proseHighlighting, livePreview,
+        markdownClipboard, listPrefixIndentPlugin, documentViewSetup, markdownSyntax(), proseHighlighting, livePreview,
         previewConfig.current.of(markdownLivePreviewConfig.of({ notePath, openImage: path => reader().openImage(path), onError: error => messageCallback.current(error instanceof Error ? error.message : String(error)) })),
         markdownTextSelection, indentUnit.of('\t'), EditorState.tabSize.of(4),
         Prec.highest(keymap.of([{ key: 'Tab', run: tableNextCell }, { key: 'Tab', run: keyHabitsTab(1, message => messageCallback.current(message)) },
@@ -116,7 +127,6 @@ export function MarkdownSourceEditor({ notePath, onView, onSelectionChange, shou
             caretCallback.current(update.state.doc.lineAt(update.state.selection.main.head).number - 1);
           }
           if (update.geometryChanged) measureListSpaceVar(update.view);
-          if (update.geometryChanged || update.docChanged || update.selectionSet) measureListPrefixIndent(update.view);
           if (update.selectionSet || update.focusChanged) {
             const selection = update.state.selection.main;
             if (!update.view.hasFocus || selection.empty) {

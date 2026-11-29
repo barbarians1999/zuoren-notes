@@ -80,7 +80,30 @@ test('per-pane tabs keep history, shared saves, focus, drag, blanks and restart 
     assert.equal(await left().locator('.preview-tab').count(), 1, 'only the untouched temporary C tab remains temporary');
     await left().getByRole('button', { name: '收起资料栏', exact: true }).count();
   });
-  await t.test('Ctrl+Tab, closing, drag merge, whole-group exchange and blank tabs', async () => {
+  await t.test('Ctrl+Tab, closing, live pointer tab reorder, drag merge, whole-group exchange and blank tabs', async () => {
+    assert.equal(await page.locator('.document-tab[draggable="true"]').count(), 0, 'document tabs use pointer dragging without HTML5 ghost');
+    const tabOrder = () => left().locator('.document-tab .tab-file-name').allInnerTexts();
+    const initialOrder = await tabOrder();
+    assert.equal(initialOrder.length, 3);
+    const firstBox = await left().locator('.document-tab').nth(0).boundingBox();
+    const secondBox = await left().locator('.document-tab').nth(1).boundingBox();
+    assert.ok(firstBox && secondBox);
+    await page.mouse.move(firstBox.x + firstBox.width / 2, firstBox.y + firstBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(secondBox.x + secondBox.width * 0.75, secondBox.y + secondBox.height / 2, { steps: 6 });
+    const reorderedWhileHeld = await tabOrder();
+    assert.equal(reorderedWhileHeld[0], initialOrder[1]);
+    assert.equal(reorderedWhileHeld[1], initialOrder[0], 'tabs reorder immediately before mouse release');
+    await page.keyboard.press('Escape');
+    assert.deepEqual(await tabOrder(), initialOrder, 'Escape cancels mid-drag and restores original order');
+    await page.mouse.up();
+    await page.mouse.move(firstBox.x + firstBox.width / 2, firstBox.y + firstBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(secondBox.x + secondBox.width * 0.75, secondBox.y + secondBox.height / 2, { steps: 6 });
+    await page.mouse.up();
+    assert.deepEqual(await tabOrder(), reorderedWhileHeld, 'releasing commits live tab order');
+    await tab(left(), 'a.md').click();
+
     await editor(left()).click();
     const next = await left().getByRole('tab').evaluateAll(els => { const at=els.findIndex(e=>e.getAttribute('aria-selected')==='true');return els[(at+1)%els.length].textContent; });
     await page.keyboard.press('Control+Tab'); await left().locator('[role="tab"][aria-selected="true"]').filter({hasText:next}).waitFor();

@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState, type DragEvent, type HTMLAttributes, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
+import { useEffect, useId, useRef, useState, type HTMLAttributes, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { ArrowLeft, Folder, FolderOpen, MoveRight, Undo2 } from 'lucide-react';
 import { DialogFrame } from '../ui/overlays';
 import { reader } from '../readerContext';
@@ -10,9 +11,15 @@ import { sameOrDescendantPath } from '../fileOperations.cjs';
 import { filePathKey } from '../pathIdentity.cjs';
 import { FileMoveCoordinator, fileDropPermission, fileMoveParent as parentPath, type MoveIssue, type MoveOutcome } from './fileMove';
 
-const MIME = 'application/x-zuoren-file-move';
+const FILE_DRAG_THRESHOLD = 5;
 const UNDO_RECEIPT_MS = 6000;
-type TargetProps = HTMLAttributes<HTMLElement> & { 'data-drop-state'?: string; 'data-move-received'?: boolean };
+type TargetProps = HTMLAttributes<HTMLElement> & {
+  'data-file-drop-target'?: string;
+  'data-drop-state'?: string;
+  'data-file-draggable'?: string;
+  'data-file-dragging-source'?: string;
+  'data-move-received'?: boolean;
+};
 type ListProps = HTMLAttributes<HTMLDivElement> & { ref: RefObject<HTMLDivElement | null> };
 type Options = { root: string; directory: DirectoryListing | null; workspace: NoteWorkspace; readers: ReaderSession; barrier: MutationBarrier;
   blocked: boolean; remap(previous: string, next: string): void; persistSession(): Promise<boolean>; reload(): Promise<void>; message(text: string): void };
@@ -42,8 +49,12 @@ export function useFileMoveUi(options: Options) {
   const autoScrollLastTime = useRef(0);
   const openRequest = useRef(0);
   const pendingRequest = useRef(0);
+  const pointerPos = useRef({ x: 0, y: 0 });
+  const floatingCardRef = useRef<HTMLDivElement | null>(null);
+  const dragCleanup = useRef<(() => void) | null>(null);
   const [dragging, setDragging] = useState(false), [hovered, setHovered] = useState<{ path: string; allowed: boolean; reason: string } | null>(null);
   const [preview, setPreview] = useState<DirectoryListing | null>(null);
+  const previewRef = useRef<DirectoryListing | null>(null); previewRef.current = preview;
   const [proposal, setProposal] = useState<{ source: WorkspaceFile; directory: string; id: number } | null>(null);
   const [busy, setBusy] = useState(false), [issue, setIssue] = useState<MoveIssue | null>(null);
   const [checkingPending, setCheckingPending] = useState(true), [pendingError, setPendingError] = useState('');
@@ -93,7 +104,17 @@ export function useFileMoveUi(options: Options) {
       element.scrollTop = Math.min(maxScroll, Math.max(0, element.scrollTop + velocity * 0.016));
     }
   }
-  function clearDrag() { stopAutoScroll(); drag.current = null; hover.current = ''; window.clearTimeout(timer.current); setDragging(false); setHovered(null); setPreview(null); }
+  function clearDrag() {
+    stopAutoScroll();
+    dragCleanup.current?.();
+    drag.current = null;
+    hover.current = '';
+    window.clearTimeout(timer.current);
+    if (typeof document !== 'undefined') document.body?.classList?.remove('is-file-dragging');
+    setDragging(false);
+    setHovered(null);
+    setPreview(null);
+  }
   useEffect(() => { openRequest.current++; clearDrag(); setProposal(null); setUndo(null); }, [options.root]);
   useEffect(() => { setUndoPaused(false); }, [undo?.token]);
   useEffect(() => {
@@ -103,24 +124,18 @@ export function useFileMoveUi(options: Options) {
     return () => window.clearTimeout(id);
   }, [undo, busy, undoPaused]);
   useEffect(() => { if (!received) return; const id = window.setTimeout(() => setReceived(''), 1000); return () => window.clearTimeout(id); }, [received]);
-  useEffect(() => { const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') { openRequest.current++; clearDrag(); } }; window.addEventListener('keydown', escape); return () => { openRequest.current++; stopAutoScroll(); window.removeEventListener('keydown', escape); window.clearTimeout(timer.current); }; }, []);
   useEffect(() => {
-    if (!dragging) return;
-    const onWindowDragOver = (event: globalThis.DragEvent) => {
-      if (!drag.current || !listRef.current || !event.dataTransfer?.types?.includes(MIME)) return;
-      const target = typeof Element !== 'undefined' && event.target instanceof Element ? event.target : null;
-      if (target?.closest('.folder-navigation, .file-drop-preview')) { stopAutoScroll(); return; }
-      const rect = listRef.current.getBoundingClientRect?.();
-      if (!rect) return;
-      if (event.clientX >= rect.left - 12 && event.clientX <= rect.right + 12) {
-        updateAutoScroll(listRef.current, event.clientY);
-      } else {
-        stopAutoScroll();
-      }
+    const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') { openRequest.current++; clearDrag(); } };
+    window.addEventListener('keydown', escape);
+    return () => {
+      openRequest.current++;
+      dragCleanup.current?.();
+      stopAutoScroll();
+      if (typeof document !== 'undefined') document.body?.classList?.remove('is-file-dragging');
+      window.removeEventListener('keydown', escape);
+      window.clearTimeout(timer.current);
     };
-    window.addEventListener('dragover', onWindowDragOver);
-    return () => { window.removeEventListener('dragover', onWindowDragOver); stopAutoScroll(); };
-  }, [dragging]);
+  }, []);
   useEffect(() => { void checkPending(); return () => { pendingRequest.current++; }; }, []);
   function context() { const value = current.current; return { workspace: value.workspace, readers: value.readers, barrier: value.barrier, api: reader(), remap: value.remap, persistSession: value.persistSession,
     valid: () => current.current.root === value.root && !current.current.blocked }; }
@@ -176,61 +191,131 @@ export function useFileMoveUi(options: Options) {
     try { return await accept(await coordinator.current.run(context(), { root, source, directory, undoToken }), root, !!undoToken); }
     finally { setBusy(false); }
   }
-  const ours = (event: DragEvent) => !!drag.current && event.dataTransfer.types.includes(MIME);
-  function targetProps(directory: string): TargetProps {
-    const permission = () => fileDropPermission(drag.current?.source || null, current.current.root, directory, !available());
-    return { 'data-drop-state': dragging && hovered?.path === directory ? hovered.allowed ? 'allowed' : 'blocked' : undefined,
-      'data-move-received': received === directory || undefined,
-      onDragOver(event) {
-        if (!ours(event)) return; const allowed = permission(); event.preventDefault(); event.stopPropagation(); event.dataTransfer.dropEffect = allowed.allowed ? 'move' : 'none';
-        setHovered(previous => previous?.path === directory && previous.allowed === allowed.allowed ? previous : { path: directory, ...allowed });
-        if (hover.current === directory) return; hover.current = directory; window.clearTimeout(timer.current);
-        if (allowed.allowed && preview?.directory !== directory) {
-          const session = drag.current!;
-          timer.current = window.setTimeout(() => { void reader().listDirectory({ root: session.root, directory }).then(listing => {
-            if (drag.current?.id === session.id && current.current.root === session.root && hover.current === directory) setPreview(listing);
-          }).catch(() => {}); }, 550);
-        }
-      },
-      onDragLeave(event) {
-        if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
-        if (hover.current === directory) { hover.current = ''; window.clearTimeout(timer.current); setHovered(null); }
-      },
-      onDrop(event) {
-        if (!ours(event)) return; event.preventDefault(); event.stopPropagation(); const session = drag.current!;
-        if (!permission().allowed || session.root !== current.current.root || event.dataTransfer.getData(MIME) !== session.id) { clearDrag(); return; }
-        const source = session.source; clearDrag(); void execute(source, directory);
-      } };
+  function cardTransform(x: number, y: number) {
+    const maxW = typeof window !== 'undefined' && typeof window.innerWidth === 'number' ? window.innerWidth - 220 : x + 14;
+    const maxH = typeof window !== 'undefined' && typeof window.innerHeight === 'number' ? window.innerHeight - 64 : y + 14;
+    const left = Math.max(8, Math.min(x + 14, maxW));
+    const top = Math.max(8, Math.min(y + 14, maxH));
+    return `translate3d(${left}px, ${top}px, 0)`;
   }
-  const listProps: ListProps = {
-    ref: listRef,
-    onDragOverCapture(event) {
-      if (!ours(event)) return;
-      updateAutoScroll(event.currentTarget, event.clientY);
-    },
-    onDragOver(event) {
-      if (!ours(event)) return;
-      event.preventDefault();
-      event.dataTransfer.dropEffect = 'none';
-    },
-    onDragLeave(event) {
-      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) stopAutoScroll();
-    },
-    onDrop(event) {
-      if (!ours(event)) return;
-      event.preventDefault();
-      clearDrag();
-    },
-  };
+  function targetProps(directory: string): TargetProps {
+    return {
+      'data-file-drop-target': directory,
+      'data-drop-state': dragging && hovered?.path === directory ? hovered.allowed ? 'allowed' : 'blocked' : undefined,
+      'data-move-received': received === directory || undefined,
+    };
+  }
+  const listProps: ListProps = { ref: listRef };
   function entryProps(entry: WorkspaceDirectoryEntry): TargetProps {
     if (entry.kind === 'folder') return targetProps(entry.path);
-    return { draggable: available(), 'data-move-received': received === entry.path || undefined,
-      onDragStart(event) {
-        if (!available()) { event.preventDefault(); return; }
-        const id = crypto.randomUUID(); drag.current = { id, source: entry, root: current.current.root };
-        event.dataTransfer.clearData(); event.dataTransfer.setData(MIME, id); event.dataTransfer.effectAllowed = 'move'; setDragging(true);
-      }, onDragEnd: clearDrag };
+    return {
+      'data-file-draggable': available() ? 'true' : 'false',
+      'data-file-dragging-source': dragging && drag.current?.source.path === entry.path ? 'true' : undefined,
+      'data-move-received': received === entry.path || undefined,
+      onPointerDown(event: ReactPointerEvent<HTMLElement>) {
+        if (event.button !== 0 || !available()) return;
+        dragCleanup.current?.();
+        const startX = event.clientX, startY = event.clientY;
+        const startRoot = current.current.root;
+        let listenersActive = true;
+        const detach = () => {
+          if (!listenersActive) return;
+          listenersActive = false;
+          window.removeEventListener('pointermove', onMove, true);
+          window.removeEventListener('pointerup', onUp, true);
+          window.removeEventListener('pointercancel', onCancel, true);
+          window.removeEventListener('blur', onCancel);
+          if (dragCleanup.current === detach) dragCleanup.current = null;
+        };
+        const suppressClickOnce = () => {
+          const block = (clickEvent: MouseEvent) => {
+            clickEvent.preventDefault();
+            clickEvent.stopPropagation();
+          };
+          window.addEventListener('click', block, true);
+          window.setTimeout(() => window.removeEventListener('click', block, true), 0);
+        };
+        const resolveHit = (clientX: number, clientY: number) => {
+          const hitEl = typeof document !== 'undefined' && typeof document.elementFromPoint === 'function'
+            ? document.elementFromPoint(clientX, clientY)
+            : null;
+          const targetEl = hitEl?.closest?.('[data-file-drop-target]') as HTMLElement | null;
+          const targetDir = targetEl?.getAttribute?.('data-file-drop-target') || '';
+          return { hitEl, targetDir };
+        };
+        const onMove = (moveEvent: PointerEvent) => {
+          if (!listenersActive) return;
+          if (!drag.current) {
+            if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) < FILE_DRAG_THRESHOLD) return;
+            if (!available() || current.current.root !== startRoot) { detach(); return; }
+            drag.current = { id: crypto.randomUUID(), source: entry, root: startRoot };
+            pointerPos.current = { x: moveEvent.clientX, y: moveEvent.clientY };
+            if (typeof document !== 'undefined') document.body?.classList?.add('is-file-dragging');
+            setDragging(true);
+          }
+          const session = drag.current;
+          if (!session) return;
+          pointerPos.current = { x: moveEvent.clientX, y: moveEvent.clientY };
+          if (floatingCardRef.current) floatingCardRef.current.style.transform = cardTransform(moveEvent.clientX, moveEvent.clientY);
+          const { hitEl, targetDir } = resolveHit(moveEvent.clientX, moveEvent.clientY);
+          const listEl = listRef.current;
+          if (listEl) {
+            const inOverlayNav = !!hitEl?.closest?.('.folder-navigation, .file-drop-preview');
+            const rect = listEl.getBoundingClientRect?.();
+            if (inOverlayNav || !rect || moveEvent.clientX < rect.left - 12 || moveEvent.clientX > rect.right + 12) {
+              stopAutoScroll();
+            } else {
+              updateAutoScroll(listEl, moveEvent.clientY);
+            }
+          }
+          if (!targetDir) {
+            if (hover.current) {
+              hover.current = '';
+              window.clearTimeout(timer.current);
+              setHovered(null);
+            }
+          } else {
+            const allowed = fileDropPermission(session.source, current.current.root, targetDir, !available());
+            setHovered(previous => previous?.path === targetDir && previous.allowed === allowed.allowed ? previous : { path: targetDir, ...allowed });
+            if (hover.current !== targetDir) {
+              hover.current = targetDir;
+              window.clearTimeout(timer.current);
+              if (allowed.allowed && previewRef.current?.directory !== targetDir) {
+                timer.current = window.setTimeout(() => {
+                  void reader().listDirectory({ root: session.root, directory: targetDir }).then(listing => {
+                    if (drag.current?.id === session.id && current.current.root === session.root && hover.current === targetDir) setPreview(listing);
+                  }).catch(() => {});
+                }, 550);
+              }
+            }
+          }
+        };
+        const onCancel = () => {
+          const wasDragging = !!drag.current;
+          clearDrag();
+          if (wasDragging) suppressClickOnce();
+        };
+        const onUp = (upEvent: PointerEvent) => {
+          const session = drag.current;
+          if (!session) { detach(); return; }
+          const hit = resolveHit(upEvent.clientX, upEvent.clientY);
+          const targetDir = hit.targetDir || hover.current || '';
+          const canDrop = !!targetDir
+            && session.root === current.current.root
+            && fileDropPermission(session.source, current.current.root, targetDir, !available()).allowed;
+          clearDrag();
+          suppressClickOnce();
+          if (canDrop) void execute(session.source, targetDir);
+        };
+        dragCleanup.current = detach;
+        window.addEventListener('pointermove', onMove, true);
+        window.addEventListener('pointerup', onUp, true);
+        window.addEventListener('pointercancel', onCancel, true);
+        window.addEventListener('blur', onCancel);
+      },
+    };
   }
+  const floatingHost = typeof document !== 'undefined' ? (document.querySelector?.('.app') || document.body) : null;
   const panel = <>
     {checkingPending && <div className="file-move-receipt" role="status">正在核对上次文件移动，新的移动暂不可用。</div>}
     {pendingError && <div className="file-move-receipt" role="alert"><span>{pendingError}</span><button disabled={busy || checkingPending} onClick={() => void checkPending()}>重试核对移动记录</button></div>}
@@ -242,6 +327,20 @@ export function useFileMoveUi(options: Options) {
       {preview.entries.filter(item => item.kind === 'folder').map(item => <button key={item.path} {...targetProps(item.path)} tabIndex={-1}><Folder size={13}/>{item.name}</button>)}
       {!preview.entries.some(item => item.kind === 'folder') && <small>没有下级文件夹，松开后移动到此处。</small>}
     </div>}
+    {dragging && drag.current && typeof createPortal === 'function' && floatingHost && createPortal(
+      <div ref={floatingCardRef} className={'file-drag-floating-card' + (hovered ? (hovered.allowed ? ' is-allowed' : ' is-blocked') : '')}
+        aria-hidden="true"
+        style={{ transform: cardTransform(pointerPos.current.x, pointerPos.current.y) }}>
+        <span className={'file-icon ' + drag.current.source.type}>
+          {drag.current.source.type === 'pdf' ? 'PDF' : drag.current.source.type === 'epub' ? 'EPUB' : 'MD'}
+        </span>
+        <span className="file-drag-floating-name">{drag.current.source.name}</span>
+        {hovered && <span className={'file-drag-target-badge' + (hovered.allowed ? ' allowed' : ' blocked')}>
+          {hovered.allowed ? `→ ${hovered.path.split(/[\\/]/).pop() || hovered.path}` : '不可放这里'}
+        </span>}
+      </div>,
+      floatingHost,
+    )}
     {undo && <div className="file-move-receipt" role="status" onMouseEnter={() => setUndoPaused(true)} onMouseLeave={() => setUndoPaused(false)} onFocus={() => setUndoPaused(true)} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setUndoPaused(false); }}><span>已移动“{undo.source.name}”</span><div className="file-move-receipt-actions"><button type="button" disabled={busy || !available()} onClick={() => void execute(undo.source, undo.directory, undo.token)}><Undo2 size={13}/>撤销移动</button><button type="button" className="file-move-receipt-close" aria-label="关闭移动提示" title="关闭" disabled={busy} onClick={() => setUndo(null)}>×</button></div></div>}
   </>;
   const dialogs = <>

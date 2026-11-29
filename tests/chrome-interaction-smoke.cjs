@@ -227,36 +227,56 @@ test('shared chrome preserves focus, async failures and confirmed copy feedback'
       assert.equal(await page.evaluate(() => window.__splitEditor === document.querySelector('.cm-content')), true);
       assert.equal(await page.locator('.cm-content').evaluate(el => getComputedStyle(el).userSelect === 'none'), false);
     });
-    await t.test('file-list auto-scrolls up and down when dragging a file near edges', async () => {
+    await t.test('file-list uses solid pointer drag card, highlights targets immediately and auto-scrolls near edges', async () => {
       const subDir = path.join(workspace.fixture, 'scroll-folder');
-      await fs.mkdir(subDir, { recursive: true });
+      const targetSub = path.join(subDir, 'drop-here');
+      await fs.mkdir(targetSub, { recursive: true });
       for (let i = 1; i <= 26; i++) await fs.writeFile(path.join(subDir, `item-${String(i).padStart(2, '0')}.md`), `# Item ${i}\n`);
       await page.locator('.folder-switcher-trigger').click();
       await page.locator('.folder-switcher-popover .ws-pop-select[aria-selected="true"]').click();
       await row('scroll-folder').click();
       await page.locator('.file-row').filter({ hasText: 'item-26.md' }).waitFor();
-      const dragResult = await page.evaluate(async () => {
-        const list = document.querySelector('.file-list');
-        const firstRow = list.querySelector('.file-row[draggable="true"]');
-        const rect = list.getBoundingClientRect();
-        const dt = new DataTransfer();
-        firstRow.dispatchEvent(new DragEvent('dragstart', { bubbles: true, cancelable: true, dataTransfer: dt }));
-        const step = async (clientY) => {
-          for (let i = 0; i < 6; i++) {
-            list.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt, clientX: rect.left + 24, clientY }));
-            await new Promise(resolve => setTimeout(resolve, 40));
-          }
-        };
-        await step(rect.bottom - 8);
-        const afterDown = list.scrollTop;
-        await step(rect.top + 8);
-        const afterUp = list.scrollTop;
-        firstRow.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: dt }));
-        return { scrollHeight: list.scrollHeight, clientHeight: list.clientHeight, afterDown, afterUp };
-      });
-      assert.ok(dragResult.scrollHeight > dragResult.clientHeight, 'list must overflow to verify drag scroll');
-      assert.ok(dragResult.afterDown > 0, `expected drag near bottom to scroll down: ${JSON.stringify(dragResult)}`);
-      assert.ok(dragResult.afterUp < dragResult.afterDown, `expected drag near top to scroll back up: ${JSON.stringify(dragResult)}`);
+      assert.equal(await page.locator('.file-row[draggable="true"]').count(), 0, 'file rows avoid native HTML5 drag ghost');
+      const listRect = await page.locator('.file-list').boundingBox();
+      const firstFile = page.locator('.file-row[data-file-draggable="true"]').first();
+      const firstRect = await firstFile.boundingBox();
+      const targetFolder = row('drop-here');
+      const folderRect = await targetFolder.boundingBox();
+      assert.ok(listRect && firstRect && folderRect);
+      await page.mouse.move(firstRect.x + 24, firstRect.y + firstRect.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(folderRect.x + 24, folderRect.y + folderRect.height / 2, { steps: 6 });
+      await page.locator('.file-drag-floating-card').waitFor({ state: 'visible' });
+      assert.equal(await targetFolder.getAttribute('data-drop-state'), 'allowed', 'folder highlights immediately under live pointer');
+      assert.match(await page.locator('.file-drag-floating-card').innerText(), /drop-here/);
+      for (let step = 0; step < 5; step++) {
+        await page.mouse.move(listRect.x + 24, listRect.y + listRect.height - 8);
+        await page.waitForTimeout(45);
+      }
+      const afterDown = await page.locator('.file-list').evaluate(el => el.scrollTop);
+      for (let step = 0; step < 5; step++) {
+        await page.mouse.move(listRect.x + 24, listRect.y + 8);
+        await page.waitForTimeout(45);
+      }
+      const afterUp = await page.locator('.file-list').evaluate(el => el.scrollTop);
+      assert.ok(afterDown > 0, `expected drag near bottom to scroll down: ${afterDown}`);
+      assert.ok(afterUp < afterDown, `expected drag near top to scroll back up: ${afterUp} < ${afterDown}`);
+      await page.waitForFunction(() => document.querySelector('.file-list').scrollTop === 0);
+      const dropFolderRect = await targetFolder.boundingBox();
+      assert.ok(dropFolderRect && dropFolderRect.y >= listRect.y, 'drop-here is visible inside list');
+      await page.mouse.move(dropFolderRect.x + 24, dropFolderRect.y + dropFolderRect.height / 2, { steps: 4 });
+      assert.equal(await targetFolder.getAttribute('data-drop-state'), 'allowed');
+      await page.mouse.up();
+      await page.locator('.file-drag-floating-card').waitFor({ state: 'detached' });
+      const receipt = page.locator('.file-move-receipt');
+      const toast = page.locator('.toast');
+      await page.locator('.file-move-receipt, .toast').first().waitFor({ state: 'visible' });
+      const toastText = (await toast.isVisible().catch(() => false)) ? await toast.textContent() : '';
+      if (toastText && toastText.includes('Only fixed local drives')) {
+        assert.match(toastText, /Only fixed local drives/);
+      } else {
+        await receipt.filter({ hasText: '撤销移动' }).waitFor({ state: 'visible' });
+      }
     });
     assert.deepEqual(errors, []);
     for (const name of ['a.md', 'b.md']) assert.equal(await fs.readFile(path.join(workspace.fixture, name), 'utf8'), original);

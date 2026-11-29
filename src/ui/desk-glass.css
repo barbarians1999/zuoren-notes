@@ -135,11 +135,6 @@
   color: var(--text);
 }
 
-.app[data-theme^="constructivist"] .topbar .sidebar-toggle.active {
-  color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 26%, var(--glass-border));
-}
-
 .app[data-theme^="constructivist"] .floating-settings {
   left: 16px;
   bottom: 16px;
@@ -501,6 +496,42 @@
 .app[data-theme="constructivist-dark"] .note-workspace-bar .document-tab.foreground-tab {
   background: #2b2e37;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 1px 4px rgba(0, 0, 0, 0.24) !important;
+}
+
+.app[data-theme^="constructivist"] .note-workspace-bar .document-tab.tab-dragging {
+  background: var(--card-bg);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 42%, var(--card-border)), 0 6px 16px rgba(34, 28, 22, 0.12) !important;
+}
+
+.app[data-theme="constructivist-dark"] .note-workspace-bar .document-tab.tab-dragging {
+  background: #2b2e37;
+  box-shadow: inset 0 0 0 1px rgba(232, 116, 97, 0.45), 0 8px 20px rgba(0, 0, 0, 0.38) !important;
+}
+
+.app[data-theme^="constructivist"] .tab-drag-floating-pill {
+  height: 30px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--card-bg);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--card-border), 0 12px 28px rgba(34, 28, 22, 0.16);
+}
+
+.app[data-theme^="constructivist"] .tab-drag-floating-pill .tab-drag-floating-label::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  flex: none;
+}
+
+.app[data-theme="constructivist-dark"] .tab-drag-floating-pill {
+  background: #2b2e37;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 12px 28px rgba(0, 0, 0, 0.45);
 }
 
 .app[data-theme^="constructivist"] .document-tab.active::after {
@@ -891,6 +922,24 @@
   background-image: none;
   border-color: var(--glass-border);
   box-shadow: var(--glass-shadow);
+}
+
+.app[data-theme^="constructivist"] .file-row[data-drop-state="allowed"] {
+  background-color: color-mix(in srgb, var(--accent) 13%, var(--card-bg));
+  border-color: color-mix(in srgb, var(--accent) 72%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.app[data-theme^="constructivist"] .file-drag-floating-card {
+  border-color: var(--card-border);
+  background: var(--card-bg);
+  box-shadow: 0 12px 28px rgba(34, 28, 22, 0.14), 0 2px 8px rgba(34, 28, 22, 0.08);
+}
+
+.app[data-theme="constructivist-dark"] .file-drag-floating-card {
+  background: #242730;
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.46);
 }
 
 .app[data-theme^="constructivist"] :is(.file-icon, .folder-icon) {

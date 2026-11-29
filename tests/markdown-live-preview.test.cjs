@@ -289,6 +289,19 @@ test('ordered list number stays separate from each editable gap', async () => {
  }
 });
 
+test('active ordered list tab separator carries matching indent tab and space column metadata', async () => {
+ for (const [text, expectedColumns, expectedTabColumns] of [['12.\t正文', '1', '1'], ['  9.\t', '4', '4']]) {
+  const { result } = await plan(text, { anchor: text.length });
+  const marker = result.find(item => item.spec.class === 'cm-md-ordered-marker');
+  const indentTab = result.find(item => item.spec.class === 'cm-md-indent-tab');
+  assert.ok(marker, text);
+  assert.ok(indentTab, text);
+  assert.equal(text.slice(indentTab.from, indentTab.to), '\t', text);
+  assert.match(marker.spec.attributes.style, new RegExp(`--md-prefix-space-columns:\\s*${expectedColumns}\\b`), text);
+  assert.match(indentTab.spec.attributes.style, new RegExp(`--md-tab-columns:\\s*${expectedTabColumns}\\b`), text);
+ }
+});
+
 for (const prefix of ['- ', '12. ']) test(`list prefix ${JSON.stringify(prefix)} has one marker at its separator-end caret`, async () => {
  const text = prefix + '\nbody', caret = prefix.length;
  const { result } = await plan(text, { anchor: caret });

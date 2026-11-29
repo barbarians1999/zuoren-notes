@@ -146,9 +146,47 @@ input:focus-visible, textarea:focus-visible, [role="separator"]:focus-visible {
   outline-offset: 2px;
 }
 
-/* File moves use surface feedback; rows and hit targets keep their geometry. */
+/* File moves use live surface feedback; rows and hit targets keep their geometry. */
 .app [data-drop-state="allowed"] { background: color-mix(in srgb, var(--accent) 12%, var(--surface)); box-shadow: inset 0 0 0 2px var(--accent); }
 .app [data-drop-state="blocked"] { background: color-mix(in srgb, var(--danger) 8%, var(--surface)); box-shadow: inset 0 0 0 1px var(--danger); cursor: not-allowed; }
+body.is-tab-dragging, body.is-tab-dragging *,
+body.is-file-dragging, body.is-file-dragging * { cursor: grabbing !important; user-select: none !important; }
+.file-row[data-file-draggable="true"] { cursor: grab; touch-action: none; }
+.file-row[data-file-dragging-source="true"] { opacity: .42; }
+.file-drag-floating-card {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 65;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 260px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 560;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, .14), 0 2px 6px rgba(0, 0, 0, .08);
+  pointer-events: none;
+  will-change: transform;
+}
+.file-drag-floating-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-drag-target-badge {
+  flex: none;
+  max-width: 112px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.file-drag-target-badge.allowed { background: var(--accent-soft); color: var(--accent); }
+.file-drag-target-badge.blocked { background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); }
 .file-drag-status, .file-move-receipt { padding: 8px 10px; font-size: 11px; line-height: 1.5; color: var(--text-muted); border-block: 1px solid var(--line); }
 .file-move-receipt { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .file-move-receipt > span { min-width: 0; overflow-wrap: anywhere; }
@@ -531,16 +569,6 @@ input:focus-visible, textarea:focus-visible, [role="separator"]:focus-visible {
 }
 
 .search input::placeholder { color: var(--text-faint); font-size: 11.5px; }
-.search .search-hint-tag {
-  flex: none;
-  padding: 1px 5px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-  color: var(--accent);
-  font-size: 10.5px;
-  font-weight: 550;
-  white-space: nowrap;
-}
 .search button { width: 24px; height: 24px; flex: none; padding: 0; border-radius: 5px; color: var(--text-faint); }
 
 .folder-switcher {
@@ -1574,6 +1602,8 @@ input:focus-visible, textarea:focus-visible, [role="separator"]:focus-visible {
 .markdown-source-editor .cm-md-indent-tab { display: inline-block; width: calc(var(--md-tab-columns) * var(--md-list-space-width, .5ch)); tab-size: var(--md-tab-columns); text-indent: 0; white-space: pre; }
 .markdown-source-editor .cm-md-list { color: var(--text); }
 .markdown-source-editor :is(.cm-md-list-marker, .cm-md-list-prefix, .cm-md-ordered-marker) { display: inline-block; box-sizing: border-box; width: var(--md-list-gutter); padding-right: .5em; color: var(--accent); font-weight: 700; text-align: right; text-indent: 0; white-space: pre; }
+.markdown-source-editor :is(.cm-md-list-marker, .cm-md-ordered-marker) { display: inline-flex; justify-content: flex-end; align-items: baseline; }
+.markdown-source-editor :is(.cm-md-list-marker, .cm-md-ordered-marker) > * { flex: none; }
 .markdown-source-editor .cm-md-motion-run { position: relative; }
 .markdown-source-editor .cm-md-ordered-marker {
   --md-prefix-space-width: calc(var(--md-prefix-space-columns, 0) * var(--md-list-space-width, .5ch));
@@ -1588,6 +1618,8 @@ input:focus-visible, textarea:focus-visible, [role="separator"]:focus-visible {
   width: calc(var(--md-list-gutter) + max(0px, var(--md-prefix-space-width) - .5em));
   margin-right: calc(0px - max(0px, var(--md-prefix-space-width) - .5em));
   padding-right: max(0px, calc(.5em - var(--md-prefix-space-width)));
+  text-align: var(--md-list-prefix-align, right);
+  text-indent: var(--md-list-prefix-indent, 0px);
 }
 .markdown-source-editor .cm-md-list-marker {
   font-family: "Segoe UI", system-ui, sans-serif;
@@ -1872,11 +1904,22 @@ input:focus-visible, textarea:focus-visible, [role="separator"]:focus-visible {
 .window-controls button > svg { transition: transform var(--motion-press) var(--motion-ease-enter); }
 .app[data-motion="full"] .window-controls button:not(:disabled):active > svg { transform: scale(1.025); }
 .document-tabs { height: 39px; flex: none; display: flex; align-items: center; gap: 3px; padding: 0 8px; border-bottom: 1px solid var(--line); background: var(--surface-muted); overflow-x: auto; }
-.document-tab { display: flex; align-items: center; min-width: 110px; max-width: 220px; height: 33px; border: 1px solid transparent; border-radius: 5px 5px 0 0; flex-shrink: 0; }
+.document-tab { position: relative; display: flex; align-items: center; min-width: 110px; max-width: 220px; height: 33px; border: 1px solid transparent; border-radius: 5px 5px 0 0; flex-shrink: 0; cursor: grab; touch-action: none; }
 .document-tab.active { background: var(--surface); border-color: var(--line); border-bottom-color: var(--surface); }
-.document-tab[draggable="true"] { cursor: grab; }
-.document-tab.dragging { opacity: .48; cursor: grabbing; }
-.document-tab:has(+ .document-tab.dragging), .document-tab.dragging + .document-tab { border-color: var(--accent); }
+.document-tab.tab-dragging { position: relative; z-index: 6; cursor: grabbing; box-shadow: 0 4px 14px rgba(0, 0, 0, .12); }
+.document-tab.tab-drag-source-hidden { opacity: .32; }
+.tab-drag-floating-pill {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 60;
+  pointer-events: none;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, .16), 0 2px 8px rgba(0, 0, 0, .08);
+  will-change: transform;
+}
+.tab-drag-floating-pill.ready-to-drop { outline: 1.5px solid var(--accent); outline-offset: -1px; }
+.tab-drag-floating-label { display: flex; align-items: center; gap: 5px; width: 100%; min-width: 0; padding: 6px 10px; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.note-group.note-drop-target::after { content: ""; position: absolute; inset: 4px; z-index: 25; border-radius: var(--radius); border: 2px solid color-mix(in srgb, var(--accent) 68%, transparent); background: color-mix(in srgb, var(--accent) 5%, transparent); pointer-events: none; }
 .document-tab > button:first-child { flex: 1; min-width: 0; padding: 6px 10px; text-align: left; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .document-tab > button:last-child { padding: 5px; margin-right: 3px; border-radius: 4px; color: var(--text-faint); }
 .document-tab button:hover { background: transparent; color: var(--accent); }

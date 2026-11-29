@@ -536,6 +536,11 @@ function buildLivePreviewRanges(
           else if (activeOrderedBody) {
             const after = countColumn(state.sliceDoc(line.from, end), state.tabSize);
             mark(marker.from, marker.to, 'cm-md-ordered-marker', { style: `--md-prefix-space-columns: ${after - before}` });
+            for (let index = marker.to; index < end; index++) {
+              if (state.sliceDoc(index, index + 1) !== '\t') continue;
+              const tabWidth = countColumn(state.sliceDoc(line.from, index + 1), state.tabSize) - countColumn(state.sliceDoc(line.from, index), state.tabSize);
+              if (tabWidth > 0) mark(index, index + 1, 'cm-md-indent-tab', { style: `--md-tab-columns: ${tabWidth}` });
+            }
           } else {
             const label = node.parent?.name === 'OrderedList' ? state.sliceDoc(marker.from, marker.to) : '•';
             hide(marker.from, end, new MarkerWidget(label, label === '•' ? end - marker.from : 0));
