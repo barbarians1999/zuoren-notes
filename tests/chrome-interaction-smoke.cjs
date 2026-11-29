@@ -266,16 +266,49 @@ test('shared chrome preserves focus, async failures and confirmed copy feedback'
       assert.ok(dropFolderRect && dropFolderRect.y >= listRect.y, 'drop-here is visible inside list');
       await page.mouse.move(dropFolderRect.x + 24, dropFolderRect.y + dropFolderRect.height / 2, { steps: 4 });
       assert.equal(await targetFolder.getAttribute('data-drop-state'), 'allowed');
+      await page.keyboard.press('Escape');
       await page.mouse.up();
       await page.locator('.file-drag-floating-card').waitFor({ state: 'detached' });
-      const receipt = page.locator('.file-move-receipt');
-      const toast = page.locator('.toast');
-      await page.locator('.file-move-receipt, .toast').first().waitFor({ state: 'visible' });
-      const toastText = (await toast.isVisible().catch(() => false)) ? await toast.textContent() : '';
-      if (toastText && toastText.includes('Only fixed local drives')) {
-        assert.match(toastText, /Only fixed local drives/);
-      } else {
-        await receipt.filter({ hasText: '撤销移动' }).waitFor({ state: 'visible' });
+      assert.equal(await targetFolder.getAttribute('data-drop-state'), null, 'Escape cancels drag highlight cleanly');
+      await app.evaluate(({ ipcMain }) => {
+        const capOrig = ipcMain._invokeHandlers.get('file-move-capability');
+        const moveOrig = ipcMain._invokeHandlers.get('move-file');
+        const statusOrig = ipcMain._invokeHandlers.get('file-move-status');
+        globalThis.__chromeDrop = null;
+        ipcMain.removeHandler('file-move-capability');
+        ipcMain.handle('file-move-capability', async () => ({ supported: true }));
+        ipcMain.removeHandler('move-file');
+        ipcMain.handle('move-file', async (_event, input) => {
+          globalThis.__chromeDrop = { path: input.path, directory: input.directory };
+          throw new Error('drop-dispatch-verified');
+        });
+        ipcMain.removeHandler('file-move-status');
+        ipcMain.handle('file-move-status', async () => ({ status: 'failed', error: 'drop-dispatch-verified' }));
+        globalThis.__restoreChromeDrop = () => {
+          ipcMain.removeHandler('file-move-capability'); ipcMain.handle('file-move-capability', capOrig);
+          ipcMain.removeHandler('move-file'); ipcMain.handle('move-file', moveOrig);
+          ipcMain.removeHandler('file-move-status'); ipcMain.handle('file-move-status', statusOrig);
+        };
+      });
+      try {
+        const startRect = await firstFile.boundingBox();
+        const targetRect = await targetFolder.boundingBox();
+        assert.ok(startRect && targetRect);
+        await page.mouse.move(startRect.x + 24, startRect.y + startRect.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(targetRect.x + 24, targetRect.y + targetRect.height / 2, { steps: 6 });
+        await page.locator('.file-drag-floating-card').waitFor({ state: 'visible' });
+        assert.equal(await targetFolder.getAttribute('data-drop-state'), 'allowed');
+        await page.mouse.up();
+        await page.locator('.file-drag-floating-card').waitFor({ state: 'detached' });
+        await page.locator('.toast').filter({ hasText: 'drop-dispatch-verified' }).waitFor({ state: 'visible' });
+        const dropCall = await app.evaluate(() => globalThis.__chromeDrop);
+        assert.equal(path.basename(dropCall?.path || ''), 'item-01.md');
+        assert.equal(path.basename(dropCall?.directory || ''), 'drop-here');
+        await page.getByRole('button', { name: '关闭提示', exact: true }).click();
+        await page.locator('.toast').waitFor({ state: 'detached' });
+      } finally {
+        await app.evaluate(() => globalThis.__restoreChromeDrop?.());
       }
     });
     assert.deepEqual(errors, []);
