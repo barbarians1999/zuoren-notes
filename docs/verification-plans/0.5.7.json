@@ -1,0 +1,19 @@
+{
+  "reason": "Directed Windows verification for 0.5.7 covering the new ice/warm light Liquid Glass themes, 3x2 appearance switcher, PDF/EPUB outline width collision fix, Explorer PDF thumbnail handler unit coverage, and EPUB unmount display queue teardown fix across source and packaged builds.",
+  "source": [
+    "tests/appearance-smoke.cjs",
+    "tests/epub-workspace-smoke.cjs",
+    "tests/fullscreen-chrome-smoke.cjs",
+    "tests/note-toolbar-smoke.cjs",
+    "tests/pdf-toolbar-smoke.cjs",
+    "tests/themes-smoke.cjs"
+  ],
+  "packaged": [
+    "tests/appearance-smoke.cjs",
+    "tests/epub-workspace-smoke.cjs",
+    "tests/fullscreen-chrome-smoke.cjs",
+    "tests/note-toolbar-smoke.cjs",
+    "tests/pdf-toolbar-smoke.cjs",
+    "tests/themes-smoke.cjs"
+  ]
+}

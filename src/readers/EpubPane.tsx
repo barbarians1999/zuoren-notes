@@ -3,7 +3,7 @@ import { BookOpen, ChevronLeft, ChevronRight, Copy, List, Search, X } from 'luci
 import { createPortal } from 'react-dom';
 import { OutlinePanel } from '../OutlinePanel';
 import { ActionButton } from '../ui/ActionButton';
-import { releaseEpubBook } from './epubBookRelease';
+import { disposeEpubRendition, releaseEpubBook } from './epubBookRelease';
 import type { EpubAnchor, EpubAnnotation, EpubMeta } from '../types';
 import { NOTE_BODY_FONTS, EPUB_MIN_SPREAD_WIDTH, type ActiveEpub, type FlatNavItem, type NoteBodyFont } from '../readerContext';
 import ePub, { EpubCFI, type Book, type Location, type NavItem, type Rendition } from 'epubjs';
@@ -492,7 +492,10 @@ export function EpubPane({ epub, theme, noteBodyFont, readingSize, headerTarget,
       if (relocated) rendition.off('relocated', relocated);
       if (selectedListener) rendition.off('selected', selectedListener);
       rendition.off('rendered', restoreRenderedPosition);
-      try { rendition.destroy(); } catch { /* already destroyed */ }
+      disposeEpubRendition(rendition as unknown as Parameters<typeof disposeEpubRendition>[0]);
+      if ((book as unknown as { rendition?: unknown }).rendition === rendition) {
+        (book as unknown as { rendition?: unknown }).rendition = undefined;
+      }
       void releaseEpubBook(book, locationGeneration).catch(error => console.warn('EPUB resource release failed', error));
       if (renditionRef.current === rendition) renditionRef.current = null;
       if (bookRef.current === book) bookRef.current = null;
@@ -547,7 +550,7 @@ export function EpubPane({ epub, theme, noteBodyFont, readingSize, headerTarget,
     appliedTarget.current = target;
     positionAnchor.current = null;
     clickedOutline.current = null;
-    void displayLocation(rendition, target.cfiRange).then(() => {
+    void displayLocation(rendition, target.cfiRange, () => generationRef.current === generation).then(() => {
       if (generationRef.current !== generation) return;
       setFlashId(target.annotationId || epub.meta.annotations.find(item => item.cfiRange === target.cfiRange)?.id || null);
       window.setTimeout(() => setFlashId(value => value === target.annotationId ? null : value), 3500);
@@ -640,7 +643,7 @@ export function EpubPane({ epub, theme, noteBodyFont, readingSize, headerTarget,
     clickedOutline.current = null;
     const generation = generationRef.current;
     try {
-      if (renditionRef.current) await displayLocation(renditionRef.current, annotation.cfiRange);
+      if (renditionRef.current) await displayLocation(renditionRef.current, annotation.cfiRange, () => generationRef.current === generation);
       if (generationRef.current === generation) { setFlashId(annotation.id); window.setTimeout(() => setFlashId(value => value === annotation.id ? null : value), 3500); }
     } catch { onMessage('无法定位这条 EPUB 标注。'); }
   }
@@ -688,7 +691,7 @@ export function EpubPane({ epub, theme, noteBodyFont, readingSize, headerTarget,
     positionAnchor.current = null;
     clickedOutline.current = null;
     try {
-      await displayLocation(rendition, result.cfi);
+      await displayLocation(rendition, result.cfi, () => generationRef.current === generation && searchJumpToken.current === token);
       if (generationRef.current !== generation || searchJumpToken.current !== token) return false;
       // A separate annotation type cannot replace the user's saved highlights.
       rendition.annotations.underline(result.cfi, {}, undefined, 'zuoren-epub-search-hit', { stroke: THEMES[theme].colors.accent, 'stroke-width': '3', 'stroke-opacity': '1' });
