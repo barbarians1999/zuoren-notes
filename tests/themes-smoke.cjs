@@ -12,7 +12,13 @@ const { createSmokeWorkspace, cleanupSmokeWorkspace } = require('./smokeWorkspac
 const { waitForFile } = require('./waitForFile.cjs');
 const { assertGlyphActions } = require('./chromeAssertions.cjs');
 const appRoot = path.resolve(__dirname, '..');
-const labels = { constructivist: '极简纯白', 'constructivist-paper': '温润宣纸', 'constructivist-dark': '深墨夜读' };
+const labels = {
+  constructivist: '极简纯白',
+  'constructivist-paper': '温润宣纸',
+  'constructivist-dark': '深墨夜读',
+  'constructivist-glass-ice': '冰蓝水玻',
+  'constructivist-glass-warm': '暖光水玻',
+};
 const custom = Object.keys(THEMES);
 let workspace, application;
 const rgb = hex => 'rgb(' + hex.slice(1).match(/../g).map(value => Number.parseInt(value, 16)).join(', ') + ')';
@@ -121,8 +127,9 @@ test('themes persist, share reader colors and preserve editing history, PDF pape
   });
   await editor.click(); await page.keyboard.press('Control+End'); await page.keyboard.insertText('\nTHEME-UNDO');
   for (const [name, theme] of Object.entries(THEMES)) {
+    const isGlass = name.startsWith('constructivist-glass-');
     await chooseTheme(page, name);
-    assert.equal(await page.locator('.theme-options button').count(), 4);
+    assert.equal(await page.locator('.theme-options button').count(), 6);
     if (name === 'constructivist-dark') {
       assert.equal(await page.locator('.topbar').first().evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
       assert.equal(await page.locator('.sidebar').first().evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
@@ -136,7 +143,8 @@ test('themes persist, share reader colors and preserve editing history, PDF pape
     });
     assert.equal(colors.background, rgb(theme.colors.surface), name);
     assert.equal(colors.text, rgb(theme.colors.text), name);
-    assert.equal(colors.settingsBlur, 'none', name);
+    if (isGlass) assert.match(colors.settingsBlur, /blur\(/, name);
+    else assert.equal(colors.settingsBlur, 'none', name);
     assert.notEqual(colors.settingsBg, 'rgba(0, 0, 0, 0)', name);
     assert.equal(colors.sidebar, 'rgba(0, 0, 0, 0)', name);
     assert.equal(colors.scheme, theme.colorScheme, name);
@@ -144,13 +152,16 @@ test('themes persist, share reader colors and preserve editing history, PDF pape
     assert.deepEqual(await editor.evaluate(element => {
       const css = getComputedStyle(element); return { font: css.fontFamily, size: css.fontSize, leading: css.lineHeight, width: css.maxWidth };
     }), originalMetrics, 'theme does not alter document typography');
-    // Preserve the full-pill selected mode tab with its sliding liquid-glass coral thumb.
-    const expectedControls = { color: 'rgb(255, 255, 255)', buttonBg: 'rgba(0, 0, 0, 0)', thumbRadius: '999px', hasGradient: true, aligned: true };
-    await page.waitForFunction(() => {
+    // Matte themes use white text on a coral gradient thumb; liquid glass themes use a frosted white pill.
+    const expectedModeColor = !isGlass ? 'rgb(255, 255, 255)' : name === 'constructivist-glass-ice' ? 'rgb(22, 27, 38)' : rgb(theme.colors.accent);
+    const expectedControls = { color: expectedModeColor, buttonBg: 'rgba(0, 0, 0, 0)', thumbRadius: '999px', hasGradient: !isGlass, aligned: true };
+    await page.waitForFunction(({ expectedColor, expectGradient }) => {
       const btn = document.querySelector('.layout-tabs button.active');
       const thumb = document.querySelector('.layout-tabs .mode-switch-thumb');
-      return !!btn && !!thumb && getComputedStyle(btn).color === 'rgb(255, 255, 255)' && getComputedStyle(thumb).backgroundImage !== 'none';
-    });
+      if (!btn || !thumb) return false;
+      const hasGradient = getComputedStyle(thumb).backgroundImage !== 'none';
+      return getComputedStyle(btn).color === expectedColor && hasGradient === expectGradient;
+    }, { expectedColor: expectedModeColor, expectGradient: !isGlass });
     const controls = await page.locator('.layout-tabs').evaluate(tabs => {
       const btn = tabs.querySelector('button.active'), thumb = tabs.querySelector('.mode-switch-thumb');
       const btnCss = getComputedStyle(btn), thumbCss = getComputedStyle(thumb);
@@ -163,7 +174,7 @@ test('themes persist, share reader colors and preserve editing history, PDF pape
         aligned: Math.abs(bRect.left - tRect.left) <= 1 && Math.abs(bRect.width - tRect.width) <= 1,
       };
     });
-    assert.deepEqual(controls, expectedControls, 'selected mode pill uses white text on coral gradient sliding thumb');
+    assert.deepEqual(controls, expectedControls, 'selected mode pill matches theme thumb style: ' + name);
     await page.locator('.settings-menu > .quiet-action').hover();
     assert.equal(await page.locator('.settings-menu > .quiet-action').evaluate(el => getComputedStyle(el).transform), 'none');
     await page.mouse.move(1, 1);
@@ -216,7 +227,13 @@ test('themes persist, share reader colors and preserve editing history, PDF pape
     await assertGlyphActions(page, page.locator('.note-controls-slot .workspace-icon-action'));
     await page.locator('.file-row').filter({ hasText: 'theme.md' }).click({ button: 'right' });
     const menu = page.getByRole('menu'); await menu.waitFor();
-    assert.equal(await menu.evaluate(element => getComputedStyle(element).backgroundColor), rgb(theme.colors.surface));
+    const menuStyle = await menu.evaluate(element => ({ bg: getComputedStyle(element).backgroundColor, blur: getComputedStyle(element).backdropFilter }));
+    if (isGlass) {
+      assert.notEqual(menuStyle.bg, 'rgba(0, 0, 0, 0)', name);
+      assert.match(menuStyle.blur, /blur\(/, name);
+    } else {
+      assert.equal(menuStyle.bg, rgb(theme.colors.surface));
+    }
     assert.equal(await menu.getByRole('menuitem').first().evaluate(element => getComputedStyle(element).color), rgb(theme.colors.text));
     if (custom.includes(name)) {
       assert.equal(await menu.evaluate(element => getComputedStyle(element).borderTopLeftRadius), '9px');
@@ -358,7 +375,7 @@ test('themes persist, share reader colors and preserve editing history, PDF pape
   await page.emulateMedia({ colorScheme: 'dark' });
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'constructivist', 'explicit palette ignores system changes');
   assert.equal(await page.getByRole('button', { name: '跟随系统', exact: true }).count(), 1);
-  assert.equal(await page.locator('.theme-options button').count(), 4);
+  assert.equal(await page.locator('.theme-options button').count(), 6);
   await page.emulateMedia({ colorScheme: 'light' });
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'constructivist');
   await page.getByRole('button', { name: '跟随系统', exact: true }).click();
@@ -377,7 +394,7 @@ test('themes persist, share reader colors and preserve editing history, PDF pape
     assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), name);
   }
   await stopApplication(); page = await launchApplication(); await openSettings(page);
-  assert.equal(await page.getByRole('button', { name: '深墨夜读', exact: true }).getAttribute('aria-pressed'), 'true', 'cold start restores theme');
+  assert.equal(await page.getByRole('button', { name: labels[custom.at(-1)], exact: true }).getAttribute('aria-pressed'), 'true', 'cold start restores theme');
   await page.evaluate(() => localStorage.setItem('zhaoye-theme', 'invalid-theme'));
   await page.emulateMedia({ colorScheme: 'light' }); await page.reload(); await page.locator('.topbar').waitFor(); await openSettings(page);
   assert.equal(await page.getByRole('button', { name: '极简纯白', exact: true }).getAttribute('aria-pressed'), 'true');
@@ -388,6 +405,8 @@ test('themes persist, share reader colors and preserve editing history, PDF pape
     ['dark', 'light', 'constructivist-dark'], ['red-black', 'light', 'constructivist-dark'],
     ['system', 'dark', 'constructivist-dark'], ['system', 'light', 'constructivist'],
     ['constructivist-paper', 'dark', 'constructivist-paper'],
+    ['constructivist-glass-ice', 'dark', 'constructivist-glass-ice'],
+    ['constructivist-glass-warm', 'dark', 'constructivist-glass-warm'],
   ]) {
     await page.evaluate(value => localStorage.setItem('zhaoye-theme', value), saved);
     await page.emulateMedia({ colorScheme: scheme }); await page.reload(); await page.locator('.topbar').waitFor();

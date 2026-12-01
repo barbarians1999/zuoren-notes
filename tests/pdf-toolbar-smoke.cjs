@@ -84,10 +84,14 @@ test('PDF single-row controls preserve tools, navigation and usable narrow readi
     await topBar.getByRole('button', { name: '展开 PDF 大纲', exact: true }).click();
     await page.locator('.pdf-outline').waitFor();
     const panel = page.getByRole('complementary', { name: 'PDF 大纲', exact: true });
+    await settle(panel);
     assert.equal(await panel.locator('.outline-title').innerText(), '大纲');
-    const panelBounds = await panel.boundingBox(), viewportBounds = await page.locator('.pdf-canvas-wrap').boundingBox();
+    const panelBounds = await panel.boundingBox(), viewportBounds = await page.locator('.pdf-canvas-wrap').boundingBox(), paneBounds = await page.locator('.pdf-pane').boundingBox();
+    assert.ok(panelBounds && viewportBounds && paneBounds);
+    assert.ok(panelBounds.width >= 150, 'PDF outline keeps its visible sidebar width and is not collapsed by pdf_viewer.css --outline-width: ' + JSON.stringify(panelBounds));
     assert.ok(panelBounds.x >= viewportBounds.x + viewportBounds.width - 1, 'PDF outline uses the same right-hand edge as EPUB and notes');
-    await settle(panel); await page.screenshot({ path: path.join(output, 'pdf-outline-right.png') });
+    assert.ok(panelBounds.x + panelBounds.width <= paneBounds.x + paneBounds.width + 1, 'PDF outline fits inside the PDF pane: ' + JSON.stringify({ panelBounds, paneBounds }));
+    await page.screenshot({ path: path.join(output, 'pdf-outline-right.png') });
     await panel.getByRole('button', { name: '第 2 页', exact: true }).click();
     await page.waitForFunction(() => document.querySelector('[aria-label="当前页码"]')?.value === '2');
     await panel.getByRole('button', { name: '第 2 页', exact: true }).and(panel.locator('[aria-current="location"]')).waitFor();

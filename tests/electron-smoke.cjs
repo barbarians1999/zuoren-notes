@@ -240,6 +240,12 @@ test('production UI opens original files, autosaves, searches, annotates and ret
   assert.equal(darkAppearance.noteContent, 'rgb(27, 28, 32)');
   await page.screenshot({ path: path.join(outputs, '照页-黑暗模式.png'), fullPage: true });
   assert.equal(await page.getByRole('button', { name: '跟随系统', exact: true }).count(), 1);
+  await page.getByRole('button', { name: '冰蓝水玻', exact: true }).click();
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'constructivist-glass-ice');
+  assert.equal(await page.evaluate(() => localStorage.getItem('zhaoye-theme')), 'constructivist-glass-ice');
+  await page.getByRole('button', { name: '暖光水玻', exact: true }).click();
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'constructivist-glass-warm');
+  assert.equal(await page.evaluate(() => localStorage.getItem('zhaoye-theme')), 'constructivist-glass-warm');
   await page.getByRole('button', { name: '极简纯白', exact: true }).click();
   assert.equal(await page.evaluate(() => localStorage.getItem('zhaoye-theme')), 'constructivist');
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'constructivist');

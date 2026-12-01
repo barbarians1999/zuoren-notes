@@ -1,7 +1,7 @@
 {
   "name": "zuoren-notes-reader",
   "productName": "左人笔记",
-  "version": "0.5.5",
+  "version": "0.5.6",
   "type": "module",
   "description": "本地 PDF、EPUB 与 Markdown 研究阅读和笔记软件",
   "private": true,
@@ -61,6 +61,7 @@
     "asar": true,
     "asarUnpack": [
       "electron/native/FileMoveWorker.exe",
+      "electron/native/ZuorenPdfThumbnailHandler.dll",
       "dist/ocr/**",
       "node_modules/tesseract.js-core/**"
     ],
@@ -84,6 +85,12 @@
         "name": "ZuorenNotes.Markdown",
         "description": "Markdown 文档",
         "role": "Editor"
+      },
+      {
+        "ext": "pdf",
+        "name": "ZuorenNotes.PDF",
+        "description": "PDF 文档",
+        "role": "Viewer"
       }
     ],
     "win": {
@@ -109,7 +116,8 @@
       "createStartMenuShortcut": true,
       "shortcutName": "左人笔记",
       "deleteAppDataOnUninstall": false,
-      "runAfterFinish": true
+      "runAfterFinish": true,
+      "include": "electron/installer.nsh"
     }
   }
 }

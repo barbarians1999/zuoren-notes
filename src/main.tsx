@@ -1115,6 +1115,8 @@ function App() {
               ['constructivist', '极简纯白', <span className="theme-swatch" style={{ background: 'linear-gradient(135deg, #ffffff 55%, #f4f4f2 55%)', borderColor: '#d0d0ca' }}/>],
               ['constructivist-paper', '温润宣纸', <span className="theme-swatch" style={{ background: 'linear-gradient(135deg, #fefcf8 55%, #f5f2eb 55%)', borderColor: '#d8d2c6' }}/>],
               ['constructivist-dark', '深墨夜读', <span className="theme-swatch" style={{ background: 'linear-gradient(135deg, #1b1c20 55%, #141518 55%)', borderColor: '#5a5d66' }}/>],
+              ['constructivist-glass-ice', '冰蓝水玻', <span className="theme-swatch" style={{ background: 'linear-gradient(135deg, #ffffff 35%, #b8d8fa 75%, #69acf8 100%)', borderColor: '#a6c4e8' }}/>],
+              ['constructivist-glass-warm', '暖光水玻', <span className="theme-swatch" style={{ background: 'linear-gradient(135deg, #fffdf9 40%, #f4dec8 78%, #d48b7e 100%)', borderColor: '#d9c6b4' }}/>],
               ['system', '跟随系统', <Monitor size={15}/>],
             ] as const).map(([value, label, icon]) => <button key={value} className={themePreference === value ? 'active' : ''} aria-pressed={themePreference === value} onClick={() => setThemePreference(value)}>{icon}<span>{label}</span></button>)}
           </div>
