@@ -101,8 +101,9 @@ test('large PDF cold-starts via range requests directly at saved page and warms 
   await page.getByPlaceholder('写下批注').waitFor({ state: 'hidden' });
   await page.locator('[data-pdf-page="10"] .annotation.note').waitFor();
 
+  const closed = application.waitForEvent('close', { timeout: 12000 });
   await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close());
-  await application.waitForEvent('close', { timeout: 12000 });
+  await closed;
   application = null;
 
   const cachePath = path.join(workspace.userData, 'content-identity-cache.json');

@@ -76,7 +76,7 @@ export function ContextMenu({ open, x, y, children, onClose, returnFocus, label 
   const reducedMotion = useContext(ReducedMotionContext);
   const savedReturnFocus = useRef<HTMLElement | null>(returnFocus || null);
   if (open && returnFocus) savedReturnFocus.current = returnFocus;
-  const motion = usePanelMotion(open, reducedMotion, '.975', () => savedReturnFocus.current, 'scale', { enter: '--motion-overlay', exit: '--motion-exit' });
+  const motion = usePanelMotion(open, reducedMotion, 'down', () => savedReturnFocus.current, 'scale', { enter: '--motion-overlay', exit: '--motion-exit' });
   const ref = motion.ref as RefObject<HTMLDivElement | null>;
   const restore = useOverlayFocus(open && motion.present, ref, { kind: 'menu', onDismiss: onClose, returnFocus: () => returnFocus || null });
   const previousChildren = useRef(children); if (open) previousChildren.current = children;
@@ -113,7 +113,7 @@ export function ContextMenu({ open, x, y, children, onClose, returnFocus, label 
 export function ToastMessage({ open, message, onDismiss }: { open: boolean; message: string; onDismiss: () => void }) {
   const reducedMotion = useContext(ReducedMotionContext);
   const lastMessage = useRef(''), returnFocus = useRef<HTMLElement | null>(null), previousOpen = useRef(false);
-  const motion = usePanelMotion(open, reducedMotion, '4px', () => returnFocus.current, 'y', { enter: '--motion-feedback', exit: '--motion-exit' });
+  const motion = usePanelMotion(open, reducedMotion, '12px', () => returnFocus.current, 'y', { enter: '--motion-feedback', exit: '--motion-exit', easing: '--motion-ease-drawer' });
   if (open) {
     if (!previousOpen.current && !motion.present) returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     lastMessage.current = message;

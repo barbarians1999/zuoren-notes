@@ -117,11 +117,11 @@ test('shared chrome preserves focus, async failures and confirmed copy feedback'
       const pdfSearchTrigger = page.getByRole('button', { name: '在 PDF 中查找', exact: true });
       await pdfSearchTrigger.click(); const pdfFind = page.locator('.pdf-find-bar'); await pdfFind.waitFor();
       await page.waitForFunction(() => document.querySelector('.pdf-find-bar')?.getAnimations().length > 0);
-      assert.equal(await pdfFind.evaluate(el => el.getAnimations()[0]?.effect.getTiming().duration), 180);
+      assert.equal(await pdfFind.evaluate(el => el.getAnimations()[0]?.effect.getTiming().duration), 220);
       await pdfFind.getByRole('button', { name: '关闭 PDF 查找', exact: true }).click();
       await page.waitForFunction(() => document.querySelector('.pdf-find-bar')?.inert === true);
       const pdfFindExit = await pdfFind.evaluate(el => ({ hidden: el.getAttribute('aria-hidden'), duration: el.getAnimations()[0]?.effect.getTiming().duration }));
-      assert.deepEqual(pdfFindExit, { hidden: 'true', duration: 110 });
+      assert.deepEqual(pdfFindExit, { hidden: 'true', duration: 160 });
       await pdfFind.waitFor({ state: 'detached' });
       await page.evaluate(() => {
         window.__chromeCopy = { calls: 0, fail: false };

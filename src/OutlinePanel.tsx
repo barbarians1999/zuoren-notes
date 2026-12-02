@@ -1,6 +1,6 @@
 import { useContext, useLayoutEffect, useState } from 'react';
 import { ChevronsRight } from 'lucide-react';
-import { ReducedMotionContext, usePanelMotion } from './uiMotion';
+import { ReducedMotionContext, useDrawerMotion } from './uiMotion';
 
 export type OutlineItem = { id: string; label: string; depth: number; indicator?: string; active?: boolean };
 
@@ -12,7 +12,7 @@ export function OutlinePanel({ open, label, items, emptyText, introduction, onSe
   onSelect: (item: OutlineItem, activation: { keyboard: boolean }) => void; onClose?: () => void; returnFocus: () => HTMLElement | null; className?: string;
 }) {
   const reduced = useContext(ReducedMotionContext);
-  const panel = usePanelMotion(open, reduced, '100%', returnFocus);
+  const panel = useDrawerMotion(open, reduced, 'right', returnFocus);
   const activeId = items.find(item => item.active)?.id;
   const [markerTop, setMarkerTop] = useState<number | null>(null);
   useLayoutEffect(() => {

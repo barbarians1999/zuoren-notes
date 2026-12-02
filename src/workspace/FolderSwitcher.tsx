@@ -38,7 +38,7 @@ export function FolderSwitcher({
   const [position, setPosition] = useState({ left: 16, top: 108, maxHeight: 360 });
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const reducedMotion = useContext(ReducedMotionContext);
-  const motion = usePanelMotion(open, reducedMotion, '.975', () => triggerRef.current, 'scale', { enter: '--motion-overlay', exit: '--motion-exit' });
+  const motion = usePanelMotion(open, reducedMotion, 'down', () => triggerRef.current, 'scale', { enter: '--motion-overlay', exit: '--motion-exit' });
   const popoverRef = motion.ref as RefObject<HTMLDivElement | null>;
 
   useOverlayFocus(open && motion.present, popoverRef, {

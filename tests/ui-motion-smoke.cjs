@@ -25,28 +25,43 @@ test('short UI motion preserves editor history, panel focus, PDF page and reduce
     const row = name => page.locator('.file-row').filter({ hasText: name });
     await row('a.md').dblclick(); await page.locator('.cm-content').waitFor();
     const noteMode = page.locator('.note-controls-slot .workspace-mode-switch');
+    await page.locator('.cm-content').evaluate(el => { window.__editModeEditor = el; });
     await noteMode.getByRole('button', { name: '切换到预览' }).click(); await page.locator('.markdown-preview').waitFor();
     const noteModeMotion = await page.evaluate(async () => {
       const sw = document.querySelector('.workspace-mode-switch');
       const button = sw.querySelector('button.active');
       const thumb = sw.querySelector('.mode-switch-thumb');
       const thumbAnim = thumb?.getAnimations().find(a => a.effect?.getKeyframes().some(k => /translate(?:3d|X)?\(/.test(k.transform || '')));
-      await new Promise(resolve => setTimeout(resolve, 45));
-      const content = document.querySelector('.markdown-preview');
+      await new Promise(requestAnimationFrame);
+      const preview = document.querySelector('.markdown-preview');
+      const editorSurface = document.querySelector('.note-editor-surface');
+      const enterAnim = preview?.getAnimations()[0];
+      const exitAnim = editorSurface?.getAnimations()[0];
+      const enterFrames = enterAnim?.effect?.getKeyframes() || [];
       return {
         background: getComputedStyle(button).backgroundColor,
         thumbAnimated: !!thumbAnim,
         thumbTransformKeyframes: !!thumbAnim,
-        slideDuration: document.querySelector('.note-body').getAnimations()[0]?.effect.getTiming().duration,
-        contentAnimated: content.getAnimations().length > 0,
+        noteBodyAnimated: document.querySelector('.note-body').getAnimations().length > 0,
+        previewEnterDuration: enterAnim?.effect.getTiming().duration,
+        previewEnterAnimated: enterFrames.some(k => /translate3d\(/.test(k.transform || '')) && enterFrames.some(k => Number(k.opacity) === 0),
+        editorExitDuration: exitAnim?.effect.getTiming().duration,
+        editorExitInert: editorSurface?.inert,
       };
     });
     assert.equal(noteModeMotion.background, 'rgba(0, 0, 0, 0)');
     assert.equal(noteModeMotion.thumbAnimated, true, 'edit/read pill slides its shared glass thumb');
     assert.equal(noteModeMotion.thumbTransformKeyframes, true, 'edit/read thumb slides with compositor translate3d');
-    assert.equal(noteModeMotion.slideDuration, 160, 'edit/read content slides horizontally in 160ms');
-    assert.equal(noteModeMotion.contentAnimated, false, 'reading and editing do not fade the document');
-    await page.waitForFunction(() => !document.querySelector('.workspace-mode-switch .mode-switch-thumb')?.getAnimations().length);
+    assert.equal(noteModeMotion.noteBodyAnimated, false, 'card frame and outline stay still while inner layers transition');
+    assert.equal(noteModeMotion.previewEnterDuration, 300, 'preview enters smoothly in 300ms');
+    assert.equal(noteModeMotion.previewEnterAnimated, true, 'preview uses directional translate3d + opacity reveal');
+    assert.equal(noteModeMotion.editorExitDuration, 210, 'editor exits with overlapping 210ms dissolve');
+    assert.equal(noteModeMotion.editorExitInert, true, 'exiting editor layer is inert during transition');
+    await page.waitForFunction(() => !document.querySelector('.workspace-mode-switch .mode-switch-thumb')?.getAnimations().length
+      && document.querySelector('.note-content')?.dataset.modeTransition !== 'running'
+      && !document.querySelector('.note-editor-surface')?.getAnimations().length
+      && !document.querySelector('.markdown-preview')?.getAnimations().length);
+    assert.equal(await page.locator('.note-editor-surface').evaluate(el => getComputedStyle(el).display), 'none', 'settled preview hides editor surface');
     const alignedNoteThumb = await noteMode.evaluate(sw => {
       const btn = sw.querySelector('button.active').getBoundingClientRect(), t = sw.querySelector('.mode-switch-thumb').getBoundingClientRect();
       return Math.abs(btn.left - t.left) <= 1 && Math.abs(btn.width - t.width) <= 1;
@@ -63,6 +78,20 @@ test('short UI motion preserves editor history, panel focus, PDF page and reduce
     assert.equal(controlMotion.button, 'none', 'the control hit area stays in place');
     assert.equal(controlMotion.icon, 'none'); assert.equal(controlMotion.label, 'none', 'hover feedback uses color without shifting glyphs');
     await noteMode.getByRole('button', { name: '切换到源码编辑' }).click(); await page.locator('.cm-content').waitFor();
+    const backToEdit = await page.evaluate(async () => {
+      await new Promise(requestAnimationFrame);
+      const editorSurface = document.querySelector('.note-editor-surface');
+      const enterAnim = editorSurface?.getAnimations()[0];
+      return {
+        duration: enterAnim?.effect.getTiming().duration,
+        sameEditor: window.__editModeEditor === document.querySelector('.cm-content'),
+      };
+    });
+    assert.equal(backToEdit.duration, 300, 'returning to edit slides editor layer in smoothly in 300ms');
+    assert.equal(backToEdit.sameEditor, true, 'returning to edit preserves CodeMirror editor instance');
+    await page.waitForFunction(() => document.querySelector('.note-content')?.dataset.modeTransition !== 'running'
+      && !document.querySelector('.note-editor-surface')?.getAnimations().length
+      && !document.querySelector('.markdown-preview'));
     await page.locator('.cm-content').evaluate(el => { window.__layoutEditor = el; });
     const layoutTabs = page.locator('.layout-tabs');
     const originalLayout = await page.locator('.app').getAttribute('data-layout');
@@ -143,12 +172,12 @@ test('short UI motion preserves editor history, panel focus, PDF page and reduce
     await layoutTabs.getByRole('button', { name: layoutLabel(originalLayout), exact: true }).click();
     await page.waitForFunction(value => document.querySelector('.app')?.getAttribute('data-layout') === value, originalLayout);
     assert.equal(await page.locator('.cm-content').evaluate(el => el === window.__layoutEditor), true, 'interruptions preserve the editor instance');
-    const disabledBack = page.getByRole('button', { name: '返回上一级文件夹', exact: true });
-    assert.equal(await disabledBack.isDisabled(), true);
-    await disabledBack.hover();
-    assert.equal(await disabledBack.locator('svg').evaluate(el => getComputedStyle(el).transform), 'none', 'disabled navigation does not lift on hover');
+    const disabledSave = page.getByRole('button', { name: '立即保存', exact: true });
+    assert.equal(await disabledSave.isDisabled(), true);
+    await disabledSave.hover();
+    assert.equal(await disabledSave.locator('svg').evaluate(el => getComputedStyle(el).transform), 'none', 'disabled navigation does not lift on hover');
     await page.mouse.down();
-    assert.equal(await disabledBack.locator('svg').evaluate(el => getComputedStyle(el).transform), 'none', 'disabled navigation does not press down');
+    assert.equal(await disabledSave.locator('svg').evaluate(el => getComputedStyle(el).transform), 'none', 'disabled navigation does not press down');
     await page.mouse.up();
     await page.locator('.cm-content').evaluate(el => { window.__motionEditor = el; });
     const markdownEditor = page.locator('.cm-content');
@@ -339,15 +368,31 @@ test('short UI motion preserves editor history, panel focus, PDF page and reduce
     await page.keyboard.press('Control+z');
     assert.equal((await markdownEditor.textContent()).endsWith('中文组词'), false, 'undo removes the committed composition');
     const findTrigger = page.locator('.note-controls-slot button[aria-label="查找"]');
+    const closedNoteBodyTop = await page.locator('.note-body').first().evaluate(el => el.getBoundingClientRect().top);
     await findTrigger.click();
     const findBar = page.locator('.find-bar'); await findBar.waitFor();
     await page.waitForFunction(() => document.querySelector('.find-bar')?.getAnimations().length > 0);
-    assert.equal(await findBar.evaluate(el => el.getAnimations()[0]?.effect.getTiming().duration), 180, 'note find bar enters with the shared feedback timing');
+    const findEnterMetrics = await page.evaluate(async () => {
+      const bar = document.querySelector('.find-bar');
+      const body = document.querySelector('.note-body');
+      const enter = bar.getAnimations()[0];
+      const duration = enter?.effect.getTiming().duration;
+      enter.pause(); enter.currentTime = Number(duration) * 0.2;
+      await new Promise(requestAnimationFrame);
+      const midTop = body.getBoundingClientRect().top;
+      enter.play(); await enter.finished;
+      await new Promise(requestAnimationFrame);
+      const openTop = body.getBoundingClientRect().top;
+      return { duration, midTop, openTop };
+    });
+    assert.equal(findEnterMetrics.duration, 220, 'note find bar enters with synchronized top-bar timing');
+    assert.ok(findEnterMetrics.midTop > closedNoteBodyTop && findEnterMetrics.midTop < findEnterMetrics.openTop,
+      `find bar smoothly slides note body downward: ${JSON.stringify({ closedNoteBodyTop, ...findEnterMetrics })}`);
     await findBar.locator('button[aria-label="关闭查找"]').click();
     await page.waitForFunction(() => document.querySelector('.find-bar')?.inert === true);
     const findExit = await findBar.evaluate(el => ({ duration: el.getAnimations()[0]?.effect.getTiming().duration,
-      hidden: el.getAttribute('aria-hidden'), focused: document.activeElement === document.querySelector('.note-controls-slot button[aria-label="查找"]') }));
-    assert.equal(findExit.duration, 110); assert.equal(findExit.hidden, 'true'); assert.equal(findExit.focused, true);
+      hidden: el.getAttribute('aria-hidden'), focused: document.activeElement === document.querySelector('.cm-content') }));
+    assert.equal(findExit.duration, 160); assert.equal(findExit.hidden, 'true'); assert.equal(findExit.focused, true);
     await findBar.waitFor({ state: 'detached' });
     await findTrigger.click(); await findBar.waitFor();
     await findBar.locator('button[aria-label="关闭查找"]').click();
@@ -357,7 +402,7 @@ test('short UI motion preserves editor history, panel focus, PDF page and reduce
     assert.deepEqual(await findBar.evaluate(el => ({ inert: el.inert, focused: el.querySelector('input') === document.activeElement })), { inert: false, focused: true }, 'reopening during exit cancels the old close and restores the find input');
     await findBar.locator('button[aria-label="关闭查找"]').click();
     await page.waitForFunction(() => document.querySelector('.find-bar')?.inert === true);
-    assert.equal(await findTrigger.evaluate(el => el === document.activeElement), true, 'closing from inside restores focus to the trigger');
+    assert.equal(await page.locator('.cm-content').evaluate(el => el === document.activeElement), true, 'closing find from inside restores focus to the editor');
     await findBar.waitFor({ state: 'detached' });
     const anchorPulse = await page.evaluate(() => {
       const marker = document.createElement('span'); marker.className = 'annotation highlight flash'; document.body.append(marker);
@@ -369,41 +414,60 @@ test('short UI motion preserves editor history, panel focus, PDF page and reduce
     assert.equal(anchorPulse.frames.some(frame => 'boxShadow' in frame || 'background' in frame), false, 'anchor feedback does not flash a background block');
     await page.locator('.cm-content').click(); await page.keyboard.press('Control+End'); await page.keyboard.insertText('UNDO-MOTION');
     const outline = page.locator('[data-outline-toggle]');
-    const exercise = async (toggleSelector, panelSelector, duration) => {
+    const exercise = async (toggleSelector, panelSelector, enterDuration, exitDuration, marginProp) => {
       const result = await page.evaluate(async ({ toggleSelector, panelSelector }) => {
+        const content = document.querySelector('.cm-editor');
+        const closedWidth = content.clientWidth;
         document.querySelector(toggleSelector).click();
         await new Promise(requestAnimationFrame);
-        const panel = document.querySelector(panelSelector), content = document.querySelector('.cm-editor');
-        const width = content.clientWidth, animations = panel.getAnimations();
-        await new Promise(resolve => setTimeout(resolve, 65));
-        return { duration: animations[0]?.effect.getTiming().duration, stableWidth: content.clientWidth === width };
+        const panel = document.querySelector(panelSelector);
+        const enter = panel.getAnimations()[0];
+        const duration = enter?.effect.getTiming().duration;
+        enter.pause(); enter.currentTime = Number(duration) * 0.2;
+        await new Promise(requestAnimationFrame);
+        const midWidth = content.clientWidth;
+        enter.play(); await enter.finished;
+        await new Promise(requestAnimationFrame);
+        const openWidth = content.clientWidth;
+        return { duration, closedWidth, midWidth, openWidth };
       }, { toggleSelector, panelSelector });
-      assert.equal(result.duration, duration); assert.equal(result.stableWidth, true, 'content geometry is not interpolated');
+      assert.equal(result.duration, enterDuration);
+      assert.ok(result.midWidth < result.closedWidth && result.midWidth > result.openWidth,
+        `drawer enter smoothly interpolates adjacent editor width: ${JSON.stringify(result)}`);
       await page.waitForFunction(selector => !document.querySelector(selector)?.getAnimations().length, panelSelector);
-      const focusResult = await page.evaluate(async ({ toggleSelector, panelSelector }) => {
-        const panel = document.querySelector(panelSelector); panel.querySelector('button, input')?.focus();
+      const focusResult = await page.evaluate(async ({ toggleSelector, panelSelector, marginProp }) => {
+        const panel = document.querySelector(panelSelector), content = document.querySelector('.cm-editor');
+        const openWidth = content.clientWidth;
+        const restMargin = Math.abs(parseFloat(getComputedStyle(panel)[marginProp]) || 0);
+        panel.querySelector('button, input')?.focus();
         document.querySelector(toggleSelector).click(); await new Promise(requestAnimationFrame);
         const closing = panel.getAnimations()[0];
+        const duration = Number(closing?.effect.getTiming().duration);
         const inert = panel.inert, focused = document.activeElement === document.querySelector(toggleSelector), hidden = panel.getAttribute('aria-hidden');
-        closing.pause(); closing.currentTime = Number(closing.effect.getTiming().duration) / 2;
-        const css = getComputedStyle(panel), opacity = Number(css.opacity), distance = Math.abs(new DOMMatrix(css.transform).m41) / panel.offsetWidth;
+        closing.pause(); closing.currentTime = duration * 0.2;
+        await new Promise(requestAnimationFrame);
+        const css = getComputedStyle(panel), opacity = Number(css.opacity);
+        const midMargin = Math.abs(parseFloat(css[marginProp]) || 0);
+        const midWidth = content.clientWidth;
         closing.play(); await closing.finished;
         const terminal = { connected: panel.isConnected, opacity: getComputedStyle(panel).opacity };
-        return { inert, focused, hidden, opacity, distance, terminal };
-      }, { toggleSelector, panelSelector });
+        return { duration, inert, focused, hidden, opacity, restMargin, midMargin, openWidth, midWidth, terminal };
+      }, { toggleSelector, panelSelector, marginProp });
+      assert.equal(focusResult.duration, exitDuration);
       assert.equal(focusResult.inert, true); assert.equal(focusResult.focused, true); assert.equal(focusResult.hidden, 'true');
-      assert.ok(focusResult.opacity > .65, 'closing panel remains clearly visible halfway through exit');
-      assert.ok(focusResult.distance > .4 && focusResult.distance < .6, 'exit displacement is distributed across the animation');
+      assert.ok(focusResult.opacity > 0.2 && focusResult.opacity < 0.9, `closing drawer fades progressively: ${focusResult.opacity}`);
+      assert.ok(focusResult.midMargin > focusResult.restMargin && focusResult.midWidth > focusResult.openWidth,
+        `exit collapses flex footprint smoothly: ${JSON.stringify(focusResult)}`);
       assert.ok(!focusResult.terminal.connected || Number(focusResult.terminal.opacity) === 0, 'final invisible frame survives until removal without flashing back');
       await page.locator(panelSelector).waitFor({ state: 'detached' });
       await page.evaluate(async selector => { const button = document.querySelector(selector); button.click(); await new Promise(requestAnimationFrame); button.click(); await new Promise(requestAnimationFrame); button.click(); }, toggleSelector);
       await page.locator(panelSelector).waitFor();
       await page.waitForFunction(selector => { const el = document.querySelector(selector); return el && !el.inert && !el.getAnimations().length && getComputedStyle(el).opacity === '1'; }, panelSelector);
     };
-    await exercise('[data-outline-toggle]', '.note-outline', 200);
+    await exercise('[data-outline-toggle]', '.note-outline', 280, 230, 'marginRight');
     await outline.click(); await page.locator('.note-outline').waitFor({ state: 'detached' });
     await page.locator('.sidebar-toggle').click(); await page.locator('.sidebar').waitFor({ state: 'detached' });
-    await exercise('.sidebar-toggle', '.sidebar', 200);
+    await exercise('.sidebar-toggle', '.sidebar', 280, 230, 'marginLeft');
     assert.equal(await page.locator('.cm-content').evaluate(el => el === window.__motionEditor), true);
     await page.locator('.cm-content').click(); await page.keyboard.press('Control+z');
     assert.ok(!(await page.locator('.cm-content').innerText()).includes('UNDO-MOTION'));
@@ -417,7 +481,7 @@ test('short UI motion preserves editor history, panel focus, PDF page and reduce
     await page.locator('.cm-content').filter({ hasText: 'Body A' }).waitFor();
     assert.equal(await page.locator('.cm-content').evaluate(el => el === window.__motionEditor), true, 'switching notes keeps the same editor view');
     assert.equal(await page.locator('.cm-content').evaluate(el => el.getAnimations().length), 0, 'switching notes does not animate or flash the document');
-    assert.equal(await page.locator('[data-note-group="primary"] .note-body').evaluate(el => el.getAnimations()[0]?.effect.getTiming().duration), 160, 'switching notes slides the content in at 160ms');
+    assert.equal(await page.locator('[data-note-group="primary"] .note-content').evaluate(el => el.getAnimations()[0]?.effect.getTiming().duration), 160, 'switching notes slides the content in at 160ms');
     await page.waitForFunction(() => !document.querySelector('.tab-motion-line').getAnimations().length);
     const alignment = await page.evaluate(() => { const line = document.querySelector('.tab-motion-line').getBoundingClientRect(), tab = document.querySelector('.foreground-tab').getBoundingClientRect(); return Math.abs(line.left - tab.left) < 1 && Math.abs(line.width - tab.width) < 1 && Math.abs(line.bottom - tab.bottom) < 1; });
     assert.equal(alignment, true, 'activity line matches the active tab');

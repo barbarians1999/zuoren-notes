@@ -1,5 +1,5 @@
 import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ReducedMotionContext, motionNumber, motionText, usePanelMotion } from '../uiMotion';
+import { ReducedMotionContext, motionNumber, motionText, usePanelMotion, useTopBarMotion } from '../uiMotion';
 import { OutlinePanel } from '../OutlinePanel';
 import { FileText, Search } from 'lucide-react';
 import type { MarkdownScrollMemory, NoteRead, ReaderAnchor } from '../types';
@@ -64,6 +64,14 @@ export function NotePane({ paneId, onActivate, findCommand, note, text, mode, se
   const liveNotePath = useRef(note?.path); liveNotePath.current = note?.path;
   const previousContent = useRef<{ path: string | null; mode: NoteMode }>({ path: note?.path || null, mode });
   const contentAnimation = useRef<Animation | null>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const editorSurfaceRef = useRef<HTMLDivElement>(null);
+  const [exitingMode, setExitingMode] = useState<'edit' | 'preview' | null>(null);
+  const modeEnterAnim = useRef<Animation | null>(null);
+  const modeExitAnim = useRef<Animation | null>(null);
+  const retiredExitAnim = useRef<Animation | null>(null);
+  const pendingModeTransition = useRef<{ from: 'edit' | 'preview'; to: 'edit' | 'preview'; seq: number } | null>(null);
+  const modeTransitionSeq = useRef(0);
   const outlineScroll = useRef<OutlineScrollMotion | null>(null);
   useLayoutEffect(() => () => {
     outlineScroll.current?.destroy(); outlineScroll.current = null;
@@ -131,33 +139,160 @@ export function NotePane({ paneId, onActivate, findCommand, note, text, mode, se
     return true;
   }, [sourceView, note?.path, hidden, label, sharedDocument]);
   const host = useRef<HTMLDivElement>(null);
-  const findMotion = usePanelMotion(findOpen, reducedMotion, '4px', () =>
-    headerTarget?.querySelector<HTMLElement>('[aria-label="查找"]') || host.current?.querySelector<HTMLElement>('.note-toolbar [aria-label="查找"]') || sourceView?.contentDOM || null,
-  'y', { enter: '--motion-feedback', exit: '--motion-exit' });
-  const selectionMotion = usePanelMotion(!!selectionToolbar && !clipboardMenu, reducedMotion, '4px', () =>
+  const findMotion = useTopBarMotion(findOpen, reducedMotion, () =>
+    headerTarget?.querySelector<HTMLElement>('[aria-label="查找"]') || host.current?.querySelector<HTMLElement>('.note-toolbar [aria-label="查找"]') || sourceView?.contentDOM || null);
+  const selectionMotion = usePanelMotion(!!selectionToolbar && !clipboardMenu, reducedMotion, '8px', () =>
     mode === 'edit' ? sourceView?.contentDOM || null : headerTarget?.querySelector<HTMLElement>('[aria-label="切换到源码编辑"]') || null,
-  'y', { enter: '--motion-feedback', exit: '--motion-exit' });
+  'y', { enter: '--motion-feedback', exit: '--motion-exit', easing: '--motion-ease-drawer' });
+  const clearModeMotion = () => {
+    modeEnterAnim.current?.cancel();
+    modeEnterAnim.current = null;
+    modeExitAnim.current?.cancel();
+    modeExitAnim.current = null;
+    retiredExitAnim.current?.cancel();
+    retiredExitAnim.current = null;
+    delete contentRef.current?.dataset.modeTransition;
+  };
+  const switchMode = (nextMode: NoteMode) => {
+    const currentView = mode === 'preview' ? 'preview' : 'edit';
+    const targetView = nextMode === 'preview' ? 'preview' : 'edit';
+    if (!reducedMotion && !hidden && note?.path && currentView !== targetView) {
+      setExitingMode(currentView);
+    }
+    setMode(nextMode);
+  };
   useLayoutEffect(() => {
     const path = note?.path || null, previous = previousContent.current;
     previousContent.current = { path, mode };
-    if (!previous.path || !path || (previous.path === path && previous.mode === mode) || hidden || reducedMotion) {
-      if (reducedMotion) { contentAnimation.current?.cancel(); contentAnimation.current = null; }
+    if (!previous.path || !path || hidden || reducedMotion) {
+      contentAnimation.current?.cancel(); contentAnimation.current = null;
+      clearModeMotion();
+      pendingModeTransition.current = null;
+      setExitingMode(null);
       return;
     }
-    const node = host.current; if (!node) return;
-    const direction = previous.path === path ? (mode === 'preview' ? 1 : -1) : 1;
-    const active = contentAnimation.current;
-    const from = active ? getComputedStyle(node).transform : `translateX(${direction * 12}px)`;
-    active?.cancel();
-    const style = getComputedStyle(node);
-    const animation = node.animate([{ transform: from }, { transform: 'translateX(0px)' }], {
-      duration: motionNumber(style, '--motion-content', 160), easing: motionText(style, '--motion-ease-enter', 'cubic-bezier(.2,.75,.3,1)'),
-    });
-    if (!animation) return;
-    contentAnimation.current = animation;
-    animation.finished?.then(() => { if (contentAnimation.current === animation) contentAnimation.current = null; }).catch(() => {});
+    if (previous.path !== path) {
+      clearModeMotion();
+      pendingModeTransition.current = null;
+      setExitingMode(null);
+      const node = contentRef.current; if (!node) return;
+      const active = contentAnimation.current;
+      const style = getComputedStyle(node);
+      const from = active
+        ? { transform: style.transform === 'none' ? 'translate3d(0px, 0, 0)' : style.transform, opacity: style.opacity }
+        : { transform: 'translate3d(12px, 0, 0)', opacity: 0.45 };
+      active?.cancel();
+      const animation = node.animate([from, { transform: 'translate3d(0px, 0, 0)', opacity: 1 }], {
+        duration: motionNumber(style, '--motion-content', 160), easing: motionText(style, '--motion-ease-enter', 'cubic-bezier(.22,1,.36,1)'),
+      });
+      if (!animation) return;
+      contentAnimation.current = animation;
+      animation.finished?.then(() => { if (contentAnimation.current === animation) contentAnimation.current = null; }).catch(() => {});
+      return;
+    }
+    if (previous.mode === mode) return;
+    contentAnimation.current?.cancel(); contentAnimation.current = null;
+    const fromView = previous.mode === 'preview' ? 'preview' : 'edit';
+    const toView = mode === 'preview' ? 'preview' : 'edit';
+    if (fromView === toView) return;
+    pendingModeTransition.current = { from: fromView, to: toView, seq: ++modeTransitionSeq.current };
+    if (exitingMode !== fromView) setExitingMode(fromView);
   }, [note?.path, mode, hidden, reducedMotion]);
-  useLayoutEffect(() => () => { contentAnimation.current?.cancel(); }, []);
+  useLayoutEffect(() => {
+    const job = pendingModeTransition.current;
+    if (!job || hidden || reducedMotion || exitingMode !== job.from) return;
+    pendingModeTransition.current = null;
+    const contentEl = contentRef.current;
+    const editorEl = editorSurfaceRef.current;
+    const previewEl = contentEl?.querySelector<HTMLElement>(':scope > .markdown-preview') || null;
+    const incoming = job.to === 'preview' ? previewEl : editorEl;
+    const outgoing = job.from === 'preview' ? previewEl : editorEl;
+
+    const liveTransform = (el: HTMLElement | null) => {
+      if (!el) return 'translate3d(0px, 0, 0) scale(1)';
+      const t = getComputedStyle(el).transform;
+      return !t || t === 'none' ? 'translate3d(0px, 0, 0) scale(1)' : t;
+    };
+    const liveOpacity = (el: HTMLElement | null, fallback: string) => el ? getComputedStyle(el).opacity : fallback;
+
+    const hadEnter = !!modeEnterAnim.current;
+    const hadExit = !!modeExitAnim.current;
+    const incomingStart = (hadEnter || hadExit) && incoming
+      ? { transform: liveTransform(incoming), opacity: liveOpacity(incoming, '0') }
+      : null;
+    const outgoingStart = (hadEnter || hadExit) && outgoing
+      ? { transform: liveTransform(outgoing), opacity: liveOpacity(outgoing, '1') }
+      : null;
+
+    clearModeMotion();
+    if (!contentEl || !incoming) {
+      setExitingMode(null);
+      return;
+    }
+
+    const direction = job.to === 'preview' ? 1 : -1;
+    const style = getComputedStyle(contentEl);
+    const enterDuration = motionNumber(style, '--motion-mode-enter', 300);
+    const exitDuration = motionNumber(style, '--motion-mode-exit', 210);
+    const easing = motionText(style, '--motion-ease-drawer', 'cubic-bezier(.32,.72,0,1)');
+
+    contentEl.dataset.modeTransition = 'running';
+
+    if (outgoing && outgoing !== incoming) {
+      const fromFrame: Keyframe = outgoingStart ?? { transform: 'translate3d(0px, 0, 0) scale(1)', opacity: 1 };
+      let exitAnim: Animation | null = null;
+      try {
+        exitAnim = outgoing.animate([
+          fromFrame,
+          { transform: `translate3d(${-direction * 24}px, 0, 0) scale(0.99)`, opacity: 0 },
+        ], { duration: exitDuration, easing, fill: 'both' });
+      } catch { exitAnim = null; }
+      if (exitAnim) {
+        modeExitAnim.current = exitAnim;
+        exitAnim.finished?.then(() => {
+          if (modeExitAnim.current !== exitAnim) return;
+          modeExitAnim.current = null;
+          retiredExitAnim.current = exitAnim;
+          setExitingMode(null);
+        }).catch(() => {});
+      } else {
+        setExitingMode(null);
+      }
+    } else {
+      setExitingMode(null);
+    }
+
+    const enterFrom: Keyframe = incomingStart ?? { transform: `translate3d(${direction * 28}px, 0, 0) scale(0.992)`, opacity: 0 };
+    let enterAnim: Animation | null = null;
+    try {
+      enterAnim = incoming.animate([
+        enterFrom,
+        { opacity: 1, offset: 0.62 },
+        { transform: 'translate3d(0px, 0, 0) scale(1)', opacity: 1 },
+      ], { duration: enterDuration, easing, fill: 'both' });
+    } catch { enterAnim = null; }
+    if (enterAnim) {
+      modeEnterAnim.current = enterAnim;
+      enterAnim.finished?.then(() => {
+        if (modeEnterAnim.current !== enterAnim) return;
+        modeEnterAnim.current = null;
+        enterAnim?.cancel();
+        delete contentEl.dataset.modeTransition;
+      }).catch(() => {});
+    } else {
+      delete contentEl.dataset.modeTransition;
+    }
+  }, [mode, exitingMode, hidden, reducedMotion]);
+  useLayoutEffect(() => {
+    if (exitingMode === null && retiredExitAnim.current) {
+      retiredExitAnim.current.cancel();
+      retiredExitAnim.current = null;
+    }
+  }, [exitingMode]);
+  useLayoutEffect(() => () => {
+    contentAnimation.current?.cancel();
+    clearModeMotion();
+  }, []);
   const findInput = useRef<HTMLInputElement>(null);
   const replaceInput = useRef<HTMLInputElement>(null);
   const findFocusTarget = useRef<'find' | 'replace'>('find');
@@ -586,19 +721,19 @@ export function NotePane({ paneId, onActivate, findCommand, note, text, mode, se
         if (findOpen && !replaceOpen) { closeFind(true); return; }
         if (findOpen) { findFocusTarget.current = 'find'; setReplaceOpen(false); findInput.current?.focus(); return; }
         findFocusTarget.current = 'find'; setFindText(''); setReplaceText(''); setCurrentIndex(-1); setFindOpen(true); setReplaceOpen(false); findInput.current?.focus();
-      }} onToggleMode={() => setMode(mode === 'preview' ? 'edit' : 'preview')} onToggleOutline={() => setOutline(value => !value)} compact={unifiedHeader} enabled={!!note} controls={headerControls}/>;
+      }} onToggleMode={() => switchMode(mode === 'preview' ? 'edit' : 'preview')} onToggleOutline={() => setOutline(value => !value)} compact={unifiedHeader} enabled={!!note} controls={headerControls}/>;
       return unifiedHeader ? headerTarget && createPortal(<div data-note-controls={paneId}>{header}</div>, headerTarget) : header;
     })()}
     {findMotion.present && <div ref={findMotion.ref as React.RefObject<HTMLDivElement | null>} className="find-bar" role="search" aria-label={`查找当前${paneId === 'primary' ? '左' : '右'}栏笔记`} aria-hidden={!findOpen}>
       <div className="search find-search"><Search size={16} aria-hidden="true"/><input ref={findInput} aria-label="查找文本" placeholder="查找" value={findText} onChange={event => { setFindText(event.target.value); setCurrentIndex(0); setFindJumpSeq(seq => seq + 1); }} onKeyDown={onFindKeyDown}/></div>
       <button type="button" className="find-replace-toggle" aria-label={replaceOpen ? '收起替换' : '展开替换'} title={replaceOpen ? '收起替换' : '展开替换'} aria-expanded={replaceOpen} onClick={toggleReplace}><span aria-hidden="true">替</span></button>
-      {replaceOpen && <div className="search find-search"><input ref={replaceInput} aria-label="替换为" placeholder="替换为" value={replaceText} onChange={event => setReplaceText(event.target.value)} onKeyDown={onReplaceKeyDown}/></div>}
+      {replaceOpen && <div className="search find-search find-replace-field"><input ref={replaceInput} aria-label="替换为" placeholder="替换为" value={replaceText} onChange={event => setReplaceText(event.target.value)} onKeyDown={onReplaceKeyDown}/></div>}
       <span className="find-count" aria-live="polite">{matches.length ? `${activeMatch ? currentIndex + 1 : 0} / ${matches.length}` : '0 / 0'}</span>
       <button type="button" className={caseSensitive ? 'selected' : ''} aria-label="区分大小写" aria-pressed={caseSensitive} title="区分大小写" onClick={() => { setCaseSensitive(value => !value); setCurrentIndex(0); setFindJumpSeq(seq => seq + 1); }}>Aa</button>
       <button type="button" aria-label="上一个匹配" title="上一个（Shift+Enter）" disabled={!matches.length} onClick={() => navigate(-1)}>↑</button>
       <button type="button" aria-label="下一个匹配" title="下一个（Enter）" disabled={!matches.length} onClick={() => navigate(1)}>↓</button>
       {replaceOpen && (mode === 'preview'
-        ? <button type="button" className="find-replace-action" onClick={() => { setMode('edit'); if (findText) setFindJumpSeq(seq => seq + 1); }}>切到编辑后替换</button>
+        ? <button type="button" className="find-replace-action" onClick={() => { switchMode('edit'); if (findText) setFindJumpSeq(seq => seq + 1); }}>切到编辑后替换</button>
         : <><button type="button" className="find-replace-action" disabled={!activeMatch || replacing} onClick={replaceCurrent}>替换</button><button type="button" className="find-replace-action" disabled={!matches.length || replacing} onClick={replaceAll}>全部替换</button></>)}
       <button type="button" aria-label="关闭查找" title="关闭（Esc）" onClick={() => closeFind(true)}>×</button>
     </div>}
@@ -610,7 +745,7 @@ export function NotePane({ paneId, onActivate, findCommand, note, text, mode, se
       {imageMessage && <button aria-label="关闭编辑提示" onClick={() => setImageMessage('')}>×</button>}
     </div>}
     <div className="note-body" ref={host} onContextMenu={mode === 'edit' ? openClipboardMenu : undefined}>
-      {!note ? <div className="empty-state"><FileText size={28}/><p>打开或新建 Markdown 笔记</p><small>编辑后自动保存</small></div> : <div className="note-content"><div className="note-editor-surface" style={{ display: mode === 'preview' ? 'none' : 'flex' }}><MarkdownSourceEditor notePath={note.path} onView={setSourceView} onSelectionChange={handleSourceSelection} shouldMeasureSelection={shouldMeasureSelection} onCaretLine={onCaretLine} onMessage={setImageMessage} sharedDocument={sharedDocument!} tab={tab!}/></div>{mode === 'preview' && <MarkdownPreview notePath={note.path} text={text} headings={currentHeadings} onJump={stableJump} onToggleTask={toggleTask} onOpenLink={openMarkdownLink}/>}</div>}
+      {!note ? <div className="empty-state"><FileText size={28}/><p>打开或新建 Markdown 笔记</p><small>编辑后自动保存</small></div> : <div className="note-content" ref={contentRef}><div ref={editorSurfaceRef} className={'note-editor-surface' + (exitingMode === 'edit' ? ' is-mode-exiting' : '')} aria-hidden={exitingMode === 'edit' || undefined} inert={exitingMode === 'edit'} style={{ display: mode === 'preview' && exitingMode !== 'edit' ? 'none' : 'flex' }}><MarkdownSourceEditor notePath={note.path} onView={setSourceView} onSelectionChange={handleSourceSelection} shouldMeasureSelection={shouldMeasureSelection} onCaretLine={onCaretLine} onMessage={setImageMessage} sharedDocument={sharedDocument!} tab={tab!}/></div>{(mode === 'preview' || exitingMode === 'preview') && <MarkdownPreview notePath={note.path} text={text} headings={currentHeadings} onJump={stableJump} onToggleTask={toggleTask} onOpenLink={openMarkdownLink} exiting={exitingMode === 'preview'}/>}</div>}
       <OutlinePanel open={outline} label="Markdown 大纲" emptyText="使用标题组织笔记后，目录会出现在这里。"
         onClose={() => setOutline(false)}
         returnFocus={() => document.querySelector(`[data-note-controls="${paneId}"] [data-outline-toggle]`) || host.current?.querySelector('[data-outline-toggle]') || null}

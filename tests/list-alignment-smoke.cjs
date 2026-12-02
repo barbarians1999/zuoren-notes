@@ -88,7 +88,7 @@ test('ordered and bullet list text, wrapping and continuations align without cha
       await screenshot(font + '-edit', '.cm-scroller');
       await page.getByRole('button', { name: '切换到预览', exact: true }).click();
       await page.locator('.markdown-preview li').first().waitFor();
-      await page.waitForFunction(() => !document.querySelector('.note-body')?.getAnimations().some(animation => animation.playState === 'running'));
+      await page.waitForFunction(() => !document.querySelector('.note-body')?.getAnimations({ subtree: true }).some(animation => animation.playState === 'running'));
       await check('.markdown-preview li');
       await screenshot(font + '-read', '.markdown-preview');
       await page.getByRole('button', { name: '切换到源码编辑', exact: true }).click();

@@ -22,6 +22,7 @@
 .cm-md-table:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 :root {
+  interpolate-size: allow-keywords;
   font-family: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
   color: var(--text, #202522);
   background: var(--surface-muted, #f1f3f1);
@@ -32,15 +33,22 @@
   --motion-overlay: 150ms;
   --motion-exit: 110ms;
   --motion-panel: 200ms;
+  --motion-drawer-enter: 280ms;
+  --motion-drawer-exit: 230ms;
+  --motion-find-enter: 220ms;
+  --motion-find-exit: 160ms;
   --motion-layout: 240ms;
   --motion-mode: 180ms;
+  --motion-mode-enter: 300ms;
+  --motion-mode-exit: 210ms;
   --motion-content: 160ms;
   --motion-page: 120ms;
   --motion-anchor: 280ms;
   --motion-markdown: 120ms;
-  --motion-folder: 220ms;
+  --motion-folder: 240ms;
   --motion-ease-enter: cubic-bezier(.22,1,.36,1);
   --motion-ease-exit: cubic-bezier(.4,0,.6,1);
+  --motion-ease-drawer: cubic-bezier(.32,.72,0,1);
   --markdown-body-max-width: 880px;
   --md-heading-1-size: 1.9em;
   --md-heading-2-size: 1.55em;
@@ -402,6 +410,7 @@ body.is-file-dragging, body.is-file-dragging * { cursor: grabbing !important; us
   max-width: calc(100vw - 32px);
   max-height: calc(100vh - 88px);
   overflow-y: auto;
+  transform-origin: bottom left;
 }
 
 .settings-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
@@ -445,7 +454,51 @@ body.is-file-dragging, body.is-file-dragging * { cursor: grabbing !important; us
 .settings-row > span { font-size: 12px; }
 .settings-row > small { color: var(--text-faint); font-size: 11px; }
 .settings-about summary,
-.settings-shortcuts summary { padding: 6px 7px; cursor: pointer; color: var(--text); font-size: 12px; }
+.settings-shortcuts summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 7px;
+  cursor: pointer;
+  color: var(--text);
+  font-size: 12px;
+}
+.settings-about summary::-webkit-details-marker,
+.settings-shortcuts summary::-webkit-details-marker { display: none; }
+.settings-about summary::before,
+.settings-shortcuts summary::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  flex: none;
+  border-right: 1.5px solid var(--text-muted);
+  border-bottom: 1.5px solid var(--text-muted);
+  rotate: -45deg;
+  margin: 0 2px;
+}
+.settings-about[open] > summary::before,
+.settings-shortcuts[open] > summary::before {
+  rotate: 45deg;
+}
+.app[data-motion="full"] .settings-about summary::before,
+.app[data-motion="full"] .settings-shortcuts summary::before {
+  transition: rotate var(--motion-feedback) var(--motion-ease-drawer);
+}
+:is(.settings-about, .settings-shortcuts)::details-content {
+  overflow: clip;
+  contain: layout;
+}
+:is(.settings-about, .settings-shortcuts):not([open])::details-content {
+  block-size: 0;
+  opacity: 0;
+}
+:is(.settings-about, .settings-shortcuts)[open]::details-content {
+  opacity: 1;
+}
+.app[data-motion="full"] :is(.settings-about, .settings-shortcuts)::details-content {
+  transition: block-size var(--motion-folder) var(--motion-ease-drawer), opacity var(--motion-feedback) var(--motion-ease-enter), content-visibility var(--motion-folder) allow-discrete;
+}
 .settings-about summary:focus-visible, .settings-about a:focus-visible,
 .settings-shortcuts summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .shortcut-list { margin: 4px 0 2px; padding: 0 7px; display: grid; gap: 6px; }
@@ -460,8 +513,8 @@ body.is-file-dragging, body.is-file-dragging * { cursor: grabbing !important; us
 
 .theme-options {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
 }
 
 .settings-popover .theme-options button {
@@ -640,6 +693,7 @@ body.is-file-dragging, body.is-file-dragging * { cursor: grabbing !important; us
   border-radius: 14px;
   background: var(--surface);
   box-shadow: 0 14px 32px rgba(0, 0, 0, .14), 0 2px 6px rgba(0, 0, 0, .06);
+  transform-origin: top left;
   -webkit-app-region: no-drag;
 }
 
@@ -744,6 +798,19 @@ body.is-file-dragging, body.is-file-dragging * { cursor: grabbing !important; us
   align-items: center;
   gap: 6px;
   margin-top: 10px;
+  overflow: hidden;
+  block-size: auto;
+  opacity: 1;
+  transform: translateY(0);
+  transition: block-size var(--motion-folder) var(--motion-ease-drawer), opacity var(--motion-folder) var(--motion-ease-drawer), transform var(--motion-folder) var(--motion-ease-drawer);
+}
+
+@starting-style {
+  .app[data-motion="full"] .folder-navigation {
+    block-size: 0;
+    opacity: 0;
+    transform: translateY(-4px);
+  }
 }
 
 .folder-switcher .folder-navigation {
@@ -873,15 +940,15 @@ body.is-file-dragging, body.is-file-dragging * { cursor: grabbing !important; us
 .folder-enter { margin-left: auto; flex: none; color: var(--text-faint); }
 .file-name { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 .file-row > :is(.file-icon, .folder-icon, .file-name, .folder-enter) { transition: color var(--motion-feedback) var(--motion-ease-enter), transform var(--motion-press) var(--motion-ease-enter); }
-.file-list[data-folder-motion="enter"] { --folder-glyph-from: .86; --folder-glyph-overshoot: 1.045; }
-.file-list[data-folder-motion="exit"] { --folder-glyph-from: 1.12; --folder-glyph-overshoot: .985; }
+.file-list[data-folder-motion="enter"] { --folder-shift: 12px; --folder-glyph-from: .92; }
+.file-list[data-folder-motion="exit"] { --folder-shift: -12px; --folder-glyph-from: .94; }
 .app[data-motion="full"] .file-list[data-folder-motion] .file-row:not(.inline-entry-row) > .file-name {
-  animation: folder-label-enter var(--motion-folder) var(--motion-ease-enter) backwards;
+  animation: folder-label-enter var(--motion-folder) var(--motion-ease-drawer) backwards;
   animation-delay: var(--folder-row-delay, 0ms);
 }
 .app[data-motion="full"] .file-list[data-folder-motion] .file-row:not(.inline-entry-row) > :is(.file-icon, .folder-enter),
 .app[data-motion="full"] .file-list[data-folder-motion] .file-row:not(.inline-entry-row) > .folder-icon > svg {
-  animation: folder-row-enter var(--motion-folder) var(--motion-ease-enter) backwards;
+  animation: folder-row-enter var(--motion-folder) var(--motion-ease-drawer) backwards;
   animation-delay: var(--folder-row-delay, 0ms);
   transform-origin: center;
 }
@@ -907,6 +974,18 @@ body.is-file-dragging, body.is-file-dragging * { cursor: grabbing !important; us
   max-height: 44%;
   overflow-y: auto;
   padding-right: 2px;
+}
+
+.app[data-motion="full"] .sidebar-search-results {
+  transition: block-size var(--motion-folder) var(--motion-ease-drawer), opacity var(--motion-feedback) var(--motion-ease-enter), transform var(--motion-folder) var(--motion-ease-drawer);
+}
+
+@starting-style {
+  .app[data-motion="full"] .sidebar-search-results {
+    block-size: 0;
+    opacity: 0;
+    transform: translateY(-6px);
+  }
 }
 
 .result-row {
@@ -1188,7 +1267,7 @@ body.is-file-dragging, body.is-file-dragging * { cursor: grabbing !important; us
   border-radius: 9px;
   background: var(--surface);
   box-shadow: 0 8px 24px rgba(0, 0, 0, .18);
-  transform: translateX(-50%);
+  translate: -50% 0;
 }
 .epub-selection-actions > span { max-width: 220px; overflow: hidden; color: var(--text-muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .epub-flow-status { flex: 1 1 100%; color: var(--text-muted); font-size: 11px; white-space: normal; }
@@ -1212,7 +1291,7 @@ body.is-file-dragging, body.is-file-dragging * { cursor: grabbing !important; us
 .annotation-comment-editor > div { display: flex; justify-content: flex-end; gap: 4px; }
 .annotation-comment-editor button.primary { border-color: var(--accent); color: var(--on-accent); background: var(--accent); }
 .epub-annotation-empty { display: block; padding: 8px 3px; color: var(--text-faint); }
-.file-context-menu { position: fixed; z-index: 30; min-width: 180px; padding: 5px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); box-shadow: 0 10px 30px #0003; }
+.file-context-menu { position: fixed; z-index: 30; min-width: 180px; padding: 5px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); box-shadow: 0 10px 30px #0003; transform-origin: top left; }
 .file-context-menu button { display: block; width: 100%; padding: 7px 10px; border: 0; border-radius: 5px; background: transparent; color: var(--text); text-align: left; cursor: pointer; }
 .file-context-menu button:hover { background: var(--accent-soft); }
 .file-context-menu[aria-label="编辑快捷菜单"] button:disabled, .selection-toolbar button:disabled { opacity: .5; cursor: default; }
@@ -1409,11 +1488,28 @@ body.is-file-dragging, body.is-file-dragging * { cursor: grabbing !important; us
 .empty-reader-actions .empty-reader-secondary:hover { background: var(--hover); }
 
 .note-content {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
   background: var(--surface);
+}
+.note-content[data-mode-transition="running"] {
+  clip-path: inset(0 round calc(var(--card-radius, var(--radius)) - 1px));
+}
+.note-content[data-mode-transition="running"] > :is(.note-editor-surface, .markdown-preview) {
+  will-change: transform, opacity;
+}
+.note-content > :is(.note-editor-surface, .markdown-preview) {
+  position: relative;
+  z-index: 2;
+}
+.note-content > :is(.note-editor-surface, .markdown-preview).is-mode-exiting {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
 }
 .note-editor-surface { flex: 1; min-width: 0; min-height: 0; display: flex; }
 
@@ -1493,6 +1589,10 @@ body.is-file-dragging, body.is-file-dragging * { cursor: grabbing !important; us
 .find-bar button.selected { color: var(--accent); background: var(--accent-soft); }
 .find-bar button:disabled { opacity: .4; }
 .find-bar .find-replace-toggle { min-width: 30px; font-weight: 600; color: var(--accent); }
+.find-bar .find-replace-toggle[aria-expanded="true"] { background: var(--accent-soft); }
+.app[data-motion="full"] .find-bar :is(.find-replace-field, .find-replace-action) {
+  animation: find-replace-reveal 180ms var(--motion-ease-drawer) backwards;
+}
 .find-count { min-width: 44px; color: var(--text-faint); text-align: center; font-size: 11px; white-space: nowrap; }
 .find-bar .find-replace-action { white-space: nowrap; }
 .pdf-find-bar {
@@ -1868,6 +1968,13 @@ body.is-file-dragging, body.is-file-dragging * { cursor: grabbing !important; us
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  @starting-style {
+    .app[data-motion="full"] .folder-navigation {
+      block-size: auto;
+      opacity: 1;
+      transform: none;
+    }
+  }
 }
 
 :root {
@@ -2358,7 +2465,8 @@ body.is-file-dragging, body.is-file-dragging * { cursor: grabbing !important; us
 @keyframes markdown-text-reveal { from { opacity: .55; } to { opacity: 1; } }
 @keyframes markdown-rule-enter { from { opacity: .45; transform: scaleX(.94); } to { opacity: 1; transform: scaleX(1); } }
 @keyframes markdown-rule-source-enter { from { opacity: .3; } to { opacity: 1; } }
-@keyframes folder-row-enter { from { opacity: .4; transform: scale(var(--folder-glyph-from, .86)); } 65% { opacity: 1; transform: scale(var(--folder-glyph-overshoot, 1.045)); } to { opacity: 1; transform: scale(1); } }
-@keyframes folder-label-enter { from { opacity: .4; } to { opacity: 1; } }
+@keyframes folder-row-enter { from { opacity: 0; transform: translateX(var(--folder-shift, 12px)) scale(var(--folder-glyph-from, .92)); } to { opacity: 1; transform: translateX(0) scale(1); } }
+@keyframes folder-label-enter { from { opacity: 0; transform: translateX(var(--folder-shift, 12px)); } to { opacity: 1; transform: translateX(0); } }
+@keyframes find-replace-reveal { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: translateX(0); } }
 
 .app[data-motion="full"] .file-row:not(:disabled):active > .file-name { transform: none; }

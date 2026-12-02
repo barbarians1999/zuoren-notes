@@ -178,6 +178,90 @@ test('createPdfRangeTransport delivers chunks, ignores late chunks after abort, 
   assert.equal(errorCount, 1);
 });
 
+test('createPdfRangeTransport reassembles ranges exceeding maxChunkBytes into a single onDataRange delivery', async () => {
+  class MockPDFDataRangeTransport {
+    constructor(length, initialData) {
+      this.length = length;
+      this.initialData = initialData;
+      this.delivered = [];
+    }
+    onDataRange(begin, chunk) {
+      this.delivered.push({ begin, chunk });
+    }
+  }
+  const mockPdfjs = { PDFDataRangeTransport: MockPDFDataRangeTransport };
+  const payload = Uint8Array.from({ length: 100 }, (_, index) => index);
+
+  // Exact chunk-sized responses for a 48-byte range when capped at 16 bytes.
+  const exactCalls = [];
+  const exactTransport = createPdfRangeTransport(mockPdfjs, {
+    length: payload.length,
+    maxChunkBytes: 16,
+    readRange: async (begin, end) => {
+      exactCalls.push([begin, end]);
+      return payload.slice(begin, end);
+    },
+    onError: () => { throw new Error('unexpected error'); },
+  });
+  exactTransport.requestDataRange(10, 58);
+  await new Promise(resolve => setTimeout(resolve, 15));
+  assert.deepEqual(exactCalls, [[10, 26], [26, 42], [42, 58]]);
+  assert.equal(exactTransport.delivered.length, 1);
+  assert.equal(exactTransport.delivered[0].begin, 10);
+  assert.deepEqual([...exactTransport.delivered[0].chunk], [...payload.slice(10, 58)]);
+
+  // Backend returning fewer bytes than requested continues cleanly until full range arrives.
+  const shortCalls = [];
+  const shortTransport = createPdfRangeTransport(mockPdfjs, {
+    length: payload.length,
+    maxChunkBytes: 16,
+    readRange: async (begin, end) => {
+      shortCalls.push([begin, end]);
+      return payload.slice(begin, Math.min(end, begin + 10));
+    },
+    onError: () => { throw new Error('unexpected error'); },
+  });
+  shortTransport.requestDataRange(5, 30);
+  await new Promise(resolve => setTimeout(resolve, 15));
+  assert.deepEqual(shortCalls, [[5, 21], [15, 30], [25, 30]]);
+  assert.equal(shortTransport.delivered.length, 1);
+  assert.deepEqual([...shortTransport.delivered[0].chunk], [...payload.slice(5, 30)]);
+
+  // Aborting mid-assembly stops subsequent reads and suppresses onDataRange.
+  const abortCalls = [];
+  let releaseSecond;
+  const abortTransport = createPdfRangeTransport(mockPdfjs, {
+    length: payload.length,
+    maxChunkBytes: 16,
+    readRange: async (begin, end) => {
+      abortCalls.push([begin, end]);
+      if (abortCalls.length === 2) await new Promise(resolve => { releaseSecond = resolve; });
+      return payload.slice(begin, end);
+    },
+    onError: () => { throw new Error('unexpected error after abort'); },
+  });
+  abortTransport.requestDataRange(0, 48);
+  await new Promise(resolve => setTimeout(resolve, 10));
+  abortTransport.abort();
+  releaseSecond();
+  await new Promise(resolve => setTimeout(resolve, 10));
+  assert.equal(abortCalls.length, 2);
+  assert.equal(abortTransport.delivered.length, 0);
+
+  // Empty slice before expectedLength reports an error once instead of looping.
+  let eofErrors = 0;
+  const eofTransport = createPdfRangeTransport(mockPdfjs, {
+    length: payload.length,
+    maxChunkBytes: 16,
+    readRange: async (begin, _end) => (begin === 0 ? payload.slice(0, 16) : new Uint8Array(0)),
+    onError: () => { eofErrors += 1; },
+  });
+  eofTransport.requestDataRange(0, 48);
+  await new Promise(resolve => setTimeout(resolve, 15));
+  assert.equal(eofErrors, 1);
+  assert.equal(eofTransport.delivered.length, 0);
+});
+
 test('ReaderSession.open supports rangeMode descriptors without inline bytes and saves metadata', async () => {
   const saved = [];
   const docId = 'c'.repeat(64);

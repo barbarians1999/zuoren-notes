@@ -70,76 +70,6 @@
   --desk-backdrop: linear-gradient(165deg, #111318 0%, #171a21 100%);
 }
 
-.app[data-theme="constructivist-glass-ice"] {
-  --glass-bg: rgba(255, 255, 255, 0.50);
-  --glass-bg-strong: rgba(255, 255, 255, 0.91);
-  --liquid-glass-bg: rgba(255, 255, 255, 0.50);
-  --liquid-glass-sheen: linear-gradient(142deg, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0.06) 38%, transparent 60%, rgba(255, 255, 255, 0.14) 100%);
-  --liquid-glass-blur: blur(20px) saturate(1.9) brightness(1.04);
-  --liquid-glass-blur-strong: blur(32px) saturate(1.9);
-  --glass-border: rgba(255, 255, 255, 0.74);
-  --glass-edge: rgba(30, 46, 72, 0.10);
-  --glass-shadow:
-    inset 0 1.2px 0 rgba(255, 255, 255, 0.94),
-    inset 1px 0 0 rgba(255, 255, 255, 0.58),
-    inset 0 -0.8px 0 rgba(30, 50, 82, 0.08),
-    0 8px 24px rgba(24, 44, 78, 0.075),
-    0 2px 6px rgba(24, 44, 78, 0.038);
-  --mode-pill-active-bg: rgba(255, 255, 255, 0.92);
-  --mode-pill-active-border: rgba(255, 255, 255, 0.92);
-  --card-bg: rgba(255, 255, 255, 0.86);
-  --card-border: rgba(255, 255, 255, 0.82);
-  --card-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.92),
-    0 14px 34px rgba(24, 44, 78, 0.068),
-    0 2px 8px rgba(24, 44, 78, 0.032);
-  --coral-grad: linear-gradient(180deg, rgba(34, 134, 246, 0.88) 0%, rgba(12, 102, 214, 0.94) 100%);
-  --coral-glow: 0 4px 14px rgba(15, 116, 232, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.48);
-  --pill-hover: rgba(22, 42, 74, 0.06);
-  --rail-icon: #2d3544;
-  --desk-backdrop:
-    radial-gradient(64% 58% at 10% 8%, rgba(176, 208, 248, 0.64) 0%, transparent 66%),
-    radial-gradient(56% 52% at 88% 12%, rgba(208, 224, 248, 0.50) 0%, transparent 64%),
-    radial-gradient(60% 58% at 22% 92%, rgba(190, 226, 222, 0.48) 0%, transparent 65%),
-    radial-gradient(50% 48% at 82% 88%, rgba(212, 214, 246, 0.42) 0%, transparent 64%),
-    linear-gradient(155deg, #ebf2fb 0%, #f3f6fb 52%, #edf3fa 100%);
-}
-
-.app[data-theme="constructivist-glass-warm"] {
-  --glass-bg: rgba(255, 253, 249, 0.54);
-  --glass-bg-strong: rgba(255, 253, 249, 0.92);
-  --liquid-glass-bg: rgba(255, 253, 249, 0.54);
-  --liquid-glass-sheen: linear-gradient(142deg, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0.06) 38%, transparent 60%, rgba(255, 255, 255, 0.14) 100%);
-  --liquid-glass-blur: blur(20px) saturate(1.75) brightness(1.03);
-  --liquid-glass-blur-strong: blur(32px) saturate(1.9);
-  --glass-border: rgba(255, 255, 255, 0.78);
-  --glass-edge: rgba(74, 54, 38, 0.09);
-  --glass-shadow:
-    inset 0 1.2px 0 rgba(255, 255, 255, 0.94),
-    inset 1px 0 0 rgba(255, 255, 255, 0.60),
-    inset 0 -0.8px 0 rgba(68, 48, 32, 0.07),
-    0 8px 22px rgba(64, 46, 30, 0.065),
-    0 2px 6px rgba(64, 46, 30, 0.03);
-  --mode-pill-active-bg: rgba(255, 254, 252, 0.94);
-  --mode-pill-active-border: rgba(168, 60, 46, 0.18);
-  --card-bg: rgba(255, 254, 251, 0.88);
-  --card-border: rgba(255, 255, 255, 0.84);
-  --card-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.94),
-    0 14px 34px rgba(64, 46, 30, 0.058),
-    0 2px 8px rgba(64, 46, 30, 0.025);
-  --coral-grad: linear-gradient(180deg, rgba(190, 92, 78, 0.82) 0%, rgba(166, 68, 56, 0.88) 100%);
-  --coral-glow: 0 4px 12px rgba(168, 68, 56, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.46);
-  --pill-hover: rgba(68, 48, 32, 0.055);
-  --rail-icon: #484038;
-  --desk-backdrop:
-    radial-gradient(64% 58% at 10% 8%, rgba(246, 226, 204, 0.62) 0%, transparent 66%),
-    radial-gradient(56% 52% at 88% 12%, rgba(244, 224, 214, 0.56) 0%, transparent 64%),
-    radial-gradient(60% 58% at 22% 92%, rgba(236, 228, 212, 0.54) 0%, transparent 65%),
-    radial-gradient(50% 48% at 82% 88%, rgba(240, 226, 218, 0.46) 0%, transparent 64%),
-    linear-gradient(155deg, #f5f1ea 0%, #faf8f4 52%, #f2ece3 100%);
-}
-
 /* 恢复悬浮胶囊、轨道的真圆弧圆角（保留新建方圆按钮、左侧列表大弧度方圆形及工作区卡片连续曲率 squircle） */
 @supports (corner-shape: round) {
   .app[data-theme^="constructivist"] :is(
@@ -270,11 +200,13 @@
   background: transparent;
   display: flex;
   align-items: center;
+  transition: width var(--motion-drawer-enter) var(--motion-ease-drawer);
 }
 
 .app[data-sidebar="closed"] .topbar-mode-cap {
   width: auto;
   padding: 0;
+  transition-duration: var(--motion-drawer-exit);
 }
 
 .app[data-theme^="constructivist"] .topbar .layout-tabs {
@@ -1387,9 +1319,14 @@
   background-color: transparent !important;
 }
 
-.app[data-theme^="constructivist"] .note-pane:has(.note-body > .note-outline) > :is(.find-bar, .note-image-paste-status) {
+.app[data-theme^="constructivist"] .note-pane > :is(.find-bar, .note-image-paste-status) {
+  transition: margin-right var(--motion-drawer-exit) var(--motion-ease-drawer);
+}
+
+.app[data-theme^="constructivist"] .note-pane:has(.note-body > .note-outline[aria-hidden="false"]) > :is(.find-bar, .note-image-paste-status) {
   margin-right: calc(var(--zuoren-outline-width) + var(--zuoren-outline-gap));
   margin-bottom: 8px;
+  transition-duration: var(--motion-drawer-enter);
 }
 
 .app[data-theme^="constructivist"] .note-foot {
@@ -1405,10 +1342,12 @@
   box-shadow: var(--glass-shadow);
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
+  transition: right var(--motion-drawer-exit) var(--motion-ease-drawer);
 }
 
-.app[data-theme^="constructivist"] .note-pane:has(.note-body > .note-outline) > .note-foot {
+.app[data-theme^="constructivist"] .note-pane:has(.note-body > .note-outline[aria-hidden="false"]) > .note-foot {
   right: calc(var(--zuoren-outline-width) + var(--zuoren-outline-gap) + 18px);
+  transition-duration: var(--motion-drawer-enter);
 }
 
 /* 5. 大纲抽屉、EPUB 与各类浮动浮层统一轻量柔光语言 */
@@ -1512,11 +1451,13 @@
   background-image: var(--liquid-glass-sheen);
   backdrop-filter: var(--liquid-glass-blur);
   box-shadow: var(--glass-shadow);
+  transition: left var(--motion-drawer-enter) var(--motion-ease-drawer), max-width var(--motion-drawer-enter) var(--motion-ease-drawer), border-radius var(--motion-find-enter) var(--motion-ease-drawer), background-color var(--motion-find-enter) var(--motion-ease-drawer), box-shadow var(--motion-find-enter) var(--motion-ease-drawer);
 }
 
 .app[data-theme^="constructivist"][data-sidebar="closed"] .epub-annotation-panel {
   left: 58px;
   max-width: calc(100% - 74px);
+  transition: left var(--motion-drawer-exit) var(--motion-ease-drawer), max-width var(--motion-drawer-exit) var(--motion-ease-drawer), border-radius var(--motion-find-enter) var(--motion-ease-drawer), background-color var(--motion-find-enter) var(--motion-ease-drawer), box-shadow var(--motion-find-enter) var(--motion-ease-drawer);
 }
 
 .app[data-theme^="constructivist"] .epub-annotation-toggle {
@@ -1861,89 +1802,5 @@
     top: auto;
     bottom: 18px;
     gap: 8px;
-  }
-}
-
-/* 7. 液态玻璃主题（冰蓝水玻 / 暖光水玻） */
-.app[data-theme^="constructivist-glass-"] .topbar .layout-tabs .mode-switch-thumb {
-  background-color: var(--mode-pill-active-bg);
-  background-image: none;
-  box-shadow: 0 2px 8px rgba(24, 42, 72, 0.11), inset 0 1px 0 rgba(255, 255, 255, 0.96);
-}
-
-.app[data-theme^="constructivist-glass-"] .topbar .layout-tabs .mode-switch-thumb.is-gliding {
-  box-shadow: 0 4px 12px rgba(24, 42, 72, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.98);
-}
-
-.app[data-theme^="constructivist-glass-"] .topbar .layout-tabs button.active,
-.app[data-theme^="constructivist-glass-"] .topbar .layout-tabs button.active:hover {
-  background: var(--mode-pill-active-bg) !important;
-  background-image: none !important;
-  box-shadow: 0 2px 8px rgba(24, 42, 72, 0.11), inset 0 1px 0 rgba(255, 255, 255, 0.96);
-}
-
-.app[data-theme^="constructivist-glass-"] .topbar .layout-tabs[data-pill-motion="true"] button.active,
-.app[data-theme^="constructivist-glass-"] .topbar .layout-tabs[data-pill-motion="true"] button.active:hover {
-  background: transparent !important;
-  background-image: none !important;
-  box-shadow: none !important;
-}
-
-.app[data-theme="constructivist-glass-ice"] .topbar .layout-tabs button.active,
-.app[data-theme="constructivist-glass-ice"] .topbar .layout-tabs button.active:hover,
-.app[data-theme="constructivist-glass-ice"] .topbar .layout-tabs[data-pill-motion="true"] button.active,
-.app[data-theme="constructivist-glass-ice"] .topbar .layout-tabs[data-pill-motion="true"] button.active:hover {
-  color: #161b26;
-}
-
-.app[data-theme="constructivist-glass-warm"] .topbar .layout-tabs button.active,
-.app[data-theme="constructivist-glass-warm"] .topbar .layout-tabs button.active:hover,
-.app[data-theme="constructivist-glass-warm"] .topbar .layout-tabs[data-pill-motion="true"] button.active,
-.app[data-theme="constructivist-glass-warm"] .topbar .layout-tabs[data-pill-motion="true"] button.active:hover {
-  color: var(--accent);
-}
-
-.app[data-theme^="constructivist-glass-"] .folder-switcher .new-note-action,
-.app[data-theme^="constructivist-glass-"] .folder-switcher .new-note-action:hover {
-  background: var(--coral-grad) !important;
-}
-
-.app[data-theme^="constructivist-glass-"] .folder-switcher-trigger {
-  background-color: var(--liquid-glass-bg);
-  background-image: var(--liquid-glass-sheen);
-  backdrop-filter: var(--liquid-glass-blur);
-}
-
-.app[data-theme^="constructivist-glass-"] :is(.settings-popover, .folder-switcher-popover, .find-bar, .file-context-menu) {
-  background-color: var(--glass-bg-strong);
-  background-image: var(--liquid-glass-sheen);
-  backdrop-filter: var(--liquid-glass-blur-strong);
-}
-
-.app[data-theme^="constructivist-glass-"] .note-group:not(:has(.note-body > .note-outline)),
-.app[data-theme^="constructivist-glass-"] .note-group .note-body:has(> .note-outline) > :is(.note-content, .empty-state),
-.app[data-theme^="constructivist-glass-"] .epub-pane:not(:has(.epub-outline)) {
-  backdrop-filter: blur(16px);
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .app[data-theme^="constructivist-glass-"] {
-    --liquid-glass-bg: var(--chrome);
-    --glass-bg-strong: var(--surface);
-    --card-bg: var(--surface);
-    --liquid-glass-blur: none;
-    --liquid-glass-blur-strong: none;
-    --liquid-glass-sheen: none;
-  }
-  .app[data-theme^="constructivist-glass-"] :is(
-    .settings-popover,
-    .folder-switcher-popover,
-    .find-bar,
-    .file-context-menu,
-    .note-group:not(:has(.note-body > .note-outline)),
-    .note-group .note-body:has(> .note-outline) > :is(.note-content, .empty-state),
-    .epub-pane:not(:has(.epub-outline))
-  ) {
-    backdrop-filter: none;
   }
 }

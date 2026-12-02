@@ -18,7 +18,7 @@ import { PdfPopover } from './PdfPopover';
 import { ActionButton } from '../ui/ActionButton';
 import { ResponsiveToolGroup } from '../ui/ResponsiveToolGroup';
 import { DialogFrame } from '../ui/overlays';
-import { ReducedMotionContext, usePanelMotion } from '../uiMotion';
+import { ReducedMotionContext, usePanelMotion, useTopBarMotion } from '../uiMotion';
 import { createPdfRegionAction, type PdfExcerptContext, type PdfRegionAction } from './pdfRegionAction';
 import type { ExcerptFlowResult } from './excerptFlow';
 import { groupedPdfImages, paintPdfAppearance } from './pdfAppearance';
@@ -92,7 +92,7 @@ export function PdfPane({ dark, pdf, page, setPage, scale, setScale, fullscreen,
   const [size, setSize] = useState({ width: 595, height: 842 });
   const reducedMotion = useContext(ReducedMotionContext);
   const pane = useRef<HTMLElement>(null), searchInput = useRef<HTMLInputElement>(null), searchTrigger = useRef<HTMLButtonElement>(null), pageInput = useRef<HTMLInputElement>(null);
-  const searchMotion = usePanelMotion(searchOpen, reducedMotion, '4px', () => searchTrigger.current || pane.current, 'y', { enter: '--motion-feedback', exit: '--motion-exit' });
+  const searchMotion = useTopBarMotion(searchOpen, reducedMotion, () => searchTrigger.current || pane.current);
   const [annotationMenu, setAnnotationMenu] = useState<{ id: string; key: object; editing?: boolean } | null>(null);
   const textSelection = usePdfSelection({ pdf, root: pane, tool, onTextAction, onMessage, onStart: () => setAnnotationMenu(null),
     onClickPoint: (x, y, element) => {
@@ -126,13 +126,14 @@ export function PdfPane({ dark, pdf, page, setPage, scale, setScale, fullscreen,
   const slotCallbacks = useRef(new Map<Element, (visible: boolean) => void>());
   const slotObserver = useRef<IntersectionObserver | null>(null);
   const pageSizeCache = useRef(new Map<number, { width: number; height: number }>());
-  const bitmapCache = useRef(new PdfBitmapCache());
+  const bitmapCache = useRef(new PdfBitmapCache(96 * 1024 * 1024));
   const renderQueue = useRef(new PdfRenderQueue(2, () => lastPage.current || 1));
   const zoomAnchor = useRef<{ page: number; ratio: number; scale: number; token: number } | null>(null);
   const zoomToken = useRef(0), restoringZoom = useRef(false);
   const pageTextCache = useRef(new Map<number, string>());
   const pageTextErrors = useRef(new Set<number>());
   const latest = useRef({ pdf, onMeta }); latest.current = { pdf, onMeta };
+  const onInitialPainted = useCallback(() => { renderQueue.current.setMaxConcurrent(2); }, []);
   const captureCurrentExcerpt = useCallback(() => latest.current.pdf ? captureExcerpt(latest.current.pdf) : null, [captureExcerpt]);
   const flushScrollWaiters = useCallback(() => {
     scrollingRef.current = false;
@@ -234,17 +235,51 @@ export function PdfPane({ dark, pdf, page, setPage, scale, setScale, fullscreen,
     finally { if (annotationLock.current === token) { annotationLock.current = null; setDeleting(false); } }
   }
   const pageRef = useRef(page); pageRef.current = page;
+  const scaleRef = useRef(scale); scaleRef.current = scale;
+  const darkRef = useRef(dark); darkRef.current = dark;
   const targetPageRef = useRef(target?.page || 0); targetPageRef.current = target?.page || 0;
   const activeDocumentRef = useRef<any>(null); activeDocumentRef.current = document;
   const outlineLoadedDocRef = useRef<any>(null);
   useEffect(() => {
-    setLoadedDocument(null); setPages(0); setToc([]); setSearchMatches([]); setSearchIndex(-1); setSearching(false); setSearchStatus({ processed: 0, totalPages: 0, totalMatches: 0, errors: 0, truncated: false }); pageTextCache.current.clear(); pageTextErrors.current.clear(); pageSizeCache.current.clear(); bitmapCache.current.clear(); renderQueue.current.clear(); if (scrollIdleTimer.current !== null) { window.clearTimeout(scrollIdleTimer.current); scrollIdleTimer.current = null; } flushScrollWaiters(); lastPage.current = 0; zoomToken.current += 1; zoomAnchor.current = null; restoringZoom.current = false; searchGeneration.current += 1;
+    setLoadedDocument(null); setPages(0); setToc([]); setSearchMatches([]); setSearchIndex(-1); setSearching(false); setSearchStatus({ processed: 0, totalPages: 0, totalMatches: 0, errors: 0, truncated: false }); pageTextCache.current.clear(); pageTextErrors.current.clear(); pageSizeCache.current.clear(); renderQueue.current.clear(); if (scrollIdleTimer.current !== null) { window.clearTimeout(scrollIdleTimer.current); scrollIdleTimer.current = null; } flushScrollWaiters(); lastPage.current = 0; zoomToken.current += 1; zoomAnchor.current = null; restoringZoom.current = false; searchGeneration.current += 1;
     outlineLoadedDocRef.current = null;
     slotObserver.current?.disconnect(); slotObserver.current = null; slotCallbacks.current.clear();
     if (!pdf) return;
+    renderQueue.current.setMaxConcurrent(1);
     let disposed = false;
     let failed = false;
     let task: pdfjsLib.PDFDocumentLoadingTask | null = null;
+    const snapPage = Math.max(1, targetPageRef.current || pageRef.current || 1);
+    const snapScale = scaleRef.current;
+    const snapDark = darkRef.current;
+    const snapOutputScale = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+    const snapKey = pdfBitmapCacheKey(pdf.path, snapPage, snapScale, snapOutputScale, snapDark, pdf.meta.id);
+    if (!bitmapCache.current.get(snapKey) && typeof createImageBitmap === 'function') {
+      void reader().readPdfPageSnapshot?.({ id: pdf.meta.id, page: snapPage, scale: snapScale, outputScale: snapOutputScale, dark: snapDark }).then(async snapshot => {
+        if (disposed || !snapshot?.bytes?.byteLength) return;
+        const decoded = await createImageBitmap(new Blob([new Uint8Array(snapshot.bytes)], { type: 'image/webp' }));
+        try {
+          if (disposed) return;
+          const snapCanvas = window.document.createElement('canvas');
+          snapCanvas.width = decoded.width;
+          snapCanvas.height = decoded.height;
+          snapCanvas.getContext('2d')?.drawImage(decoded, 0, 0);
+          bitmapCache.current.set(snapKey, {
+            canvas: snapCanvas,
+            cssWidth: snapshot.cssWidth,
+            cssHeight: snapshot.cssHeight,
+            rotation: snapshot.rotation,
+            bytes: snapCanvas.width * snapCanvas.height * 4,
+            hasDarkImages: false,
+          });
+          if (!pageSizeCache.current.has(snapPage)) {
+            pageSizeCache.current.set(snapPage, { width: snapshot.cssWidth, height: snapshot.cssHeight });
+          }
+        } finally {
+          decoded.close();
+        }
+      }).catch(() => {});
+    }
     const range = pdf.rangeMode && typeof pdf.size === 'number' && pdf.size > 0
       ? createPdfRangeTransport(pdfjsLib, {
           length: pdf.size,
@@ -261,7 +296,7 @@ export function PdfPane({ dark, pdf, page, setPage, scale, setScale, fullscreen,
     task = range
       ? pdfjsLib.getDocument({
           range,
-          rangeChunkSize: 262144,
+          rangeChunkSize: 1048576,
           disableRange: false,
           disableStream: true,
           disableAutoFetch: true,
@@ -707,6 +742,7 @@ export function PdfPane({ dark, pdf, page, setPage, scale, setScale, fullscreen,
               document={document}
               number={pageNumber}
               initialVisible={pageNumber === loadedDocument?.initialPage}
+              onInitialPainted={pageNumber === loadedDocument?.initialPage ? onInitialPainted : undefined}
               scale={scale}
               size={size}
               observeSlot={observeSlot}
@@ -769,8 +805,8 @@ export function PdfPane({ dark, pdf, page, setPage, scale, setScale, fullscreen,
   </section>;
 }
 
-const PdfPageSlot = memo(function PdfPageSlot({ document, number, initialVisible, scale, size, observeSlot, pageSizeCache, bitmapCache, renderQueue, waitForScrollIdle, pinned, dark, pdfPath, pdfData, pdfId, pageAnnotations, onMeta, onShowAnnotation, deleting, captureExcerpt, targetActive, onMessage, tool, onOcrChange, textSelection, search }: {
-  document: any; number: number; initialVisible: boolean; scale: number; size: { width: number; height: number };
+const PdfPageSlot = memo(function PdfPageSlot({ document, number, initialVisible, onInitialPainted, scale, size, observeSlot, pageSizeCache, bitmapCache, renderQueue, waitForScrollIdle, pinned, dark, pdfPath, pdfData, pdfId, pageAnnotations, onMeta, onShowAnnotation, deleting, captureExcerpt, targetActive, onMessage, tool, onOcrChange, textSelection, search }: {
+  document: any; number: number; initialVisible: boolean; onInitialPainted?: () => void; scale: number; size: { width: number; height: number };
   observeSlot: SlotObserverRegister; pageSizeCache: React.RefObject<Map<number, { width: number; height: number }>>;
   bitmapCache: React.RefObject<PdfBitmapCache>; renderQueue: React.RefObject<PdfRenderQueue>;
   waitForScrollIdle: WaitForScrollIdle;
@@ -807,15 +843,15 @@ const PdfPageSlot = memo(function PdfPageSlot({ document, number, initialVisible
   }, [document, number, observeSlot, pageSizeCache]);
   return <div className="pdf-page-slot" ref={host} data-pdf-page={number} style={{ width: actual.width * scale, minHeight: actual.height * scale }}>
     <span className="pdf-page-label">{number}</span>
-    {visible || pinned ? <PdfPage dark={dark} document={document} bitmapCache={bitmapCache} renderQueue={renderQueue} waitForScrollIdle={waitForScrollIdle} pinned={pinned} pdfPath={pdfPath} pdfData={pdfData} pdfId={pdfId} page={number} scale={scale} pageAnnotations={pageAnnotations} onMeta={onMeta} onShowAnnotation={onShowAnnotation} deleting={deleting} captureExcerpt={captureExcerpt} targetActive={targetActive} onMessage={onMessage} tool={tool} onOcrChange={onOcrChange} textSelection={textSelection} search={search}/> : <div className="pdf-page-placeholder" style={{ height: actual.height * scale }}/>}
+    {visible || pinned ? <PdfPage dark={dark} document={document} bitmapCache={bitmapCache} renderQueue={renderQueue} waitForScrollIdle={waitForScrollIdle} pinned={pinned} initialPage={initialVisible} onInitialPainted={onInitialPainted} pdfPath={pdfPath} pdfData={pdfData} pdfId={pdfId} page={number} scale={scale} pageAnnotations={pageAnnotations} onMeta={onMeta} onShowAnnotation={onShowAnnotation} deleting={deleting} captureExcerpt={captureExcerpt} targetActive={targetActive} onMessage={onMessage} tool={tool} onOcrChange={onOcrChange} textSelection={textSelection} search={search}/> : <div className="pdf-page-placeholder" style={{ height: actual.height * scale }}/>}
   </div>;
 });
 
-const PdfPage = memo(function PdfPage({ dark, pdfPath, pdfData, pdfId, page, scale, pageAnnotations, onMeta, onShowAnnotation, deleting, captureExcerpt, targetActive, onMessage, document: sharedDocument, bitmapCache, renderQueue, waitForScrollIdle, pinned, tool, onOcrChange, textSelection, search }: {
+const PdfPage = memo(function PdfPage({ dark, pdfPath, pdfData, pdfId, page, scale, pageAnnotations, onMeta, onShowAnnotation, deleting, captureExcerpt, targetActive, onMessage, document: sharedDocument, bitmapCache, renderQueue, waitForScrollIdle, pinned, initialPage = false, onInitialPainted, tool, onOcrChange, textSelection, search }: {
   dark: boolean; document: any; tool: PdfTool; pdfPath: string; pdfData: ActivePdf['data']; pdfId: string;
   page: number; scale: number; pageAnnotations: PdfAnnotation[];
   bitmapCache: React.RefObject<PdfBitmapCache>; renderQueue: React.RefObject<PdfRenderQueue>;
-  waitForScrollIdle: WaitForScrollIdle; pinned: boolean;
+  waitForScrollIdle: WaitForScrollIdle; pinned: boolean; initialPage?: boolean; onInitialPainted?: () => void;
   onMeta: (change: (current: PdfMeta) => PdfMeta) => Promise<boolean>; onShowAnnotation: (id: string) => void;
   deleting: boolean; captureExcerpt: () => PdfExcerptContext | null; targetActive: boolean;
   onMessage: (message: string) => void; onOcrChange: (page: number, active: boolean) => void;
@@ -824,6 +860,8 @@ const PdfPage = memo(function PdfPage({ dark, pdfPath, pdfData, pdfId, page, sca
   const reducedMotion = useContext(ReducedMotionContext);
   const reducedMotionRef = useRef(reducedMotion); reducedMotionRef.current = reducedMotion;
   const pinnedRef = useRef(pinned); pinnedRef.current = pinned;
+  const initialPageRef = useRef(initialPage); initialPageRef.current = initialPage;
+  const onInitialPaintedRef = useRef(onInitialPainted); onInitialPaintedRef.current = onInitialPainted;
   const searchRef = useRef(search); searchRef.current = search;
   const canvas = useRef<HTMLCanvasElement>(null);
   const raster = useRef<LazyPdfRaster | null>(null);
@@ -842,7 +880,7 @@ const PdfPage = memo(function PdfPage({ dark, pdfPath, pdfData, pdfId, page, sca
       }
       if (!entry.fromDarkCache) return;
       const outputScale = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
-      const lightCached = bitmapCache.current.get(pdfBitmapCacheKey(pdfPath, page, scale, outputScale, false));
+      const lightCached = bitmapCache.current.get(pdfBitmapCacheKey(pdfPath, page, scale, outputScale, false, pdfId));
       if (lightCached && lightCached.canvas.width === currentCanvas.width && lightCached.canvas.height === currentCanvas.height) {
         currentCanvas.getContext('2d')?.drawImage(lightCached.canvas, 0, 0);
         entry.fromDarkCache = false;
@@ -874,7 +912,7 @@ const PdfPage = memo(function PdfPage({ dark, pdfPath, pdfData, pdfId, page, sca
         if (night.current) {
           paintPdfAppearance(canvas.current, { source: entry.source, images: entry.images }, true);
           const outputScale = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
-          const darkKey = pdfBitmapCacheKey(pdfPath, page, scale, outputScale, true);
+          const darkKey = pdfBitmapCacheKey(pdfPath, page, scale, outputScale, true, pdfId);
           bitmapCache.current.set(darkKey, {
             canvas: clonePdfCanvas(canvas.current),
             cssWidth: viewport.width,
@@ -887,7 +925,7 @@ const PdfPage = memo(function PdfPage({ dark, pdfPath, pdfData, pdfId, page, sca
       } catch { /* Base dark appearance already painted with recorded images. */ }
     })();
     return () => { cancelled = true; };
-  }, [dark, bitmapCache, pdfPath, page, scale, sharedDocument]);
+  }, [dark, bitmapCache, pdfPath, pdfId, page, scale, sharedDocument]);
   useLayoutEffect(() => {
     if (reducedMotion) canvas.current?.getAnimations().forEach(animation => animation.cancel());
   }, [reducedMotion]);
@@ -902,7 +940,7 @@ const PdfPage = memo(function PdfPage({ dark, pdfPath, pdfData, pdfId, page, sca
 
   const [selection, setSelection] = useState<PdfRect[] | null>(null);
   const lastSelection = useRef<PdfRect[] | null>(null); if (selection) lastSelection.current = selection;
-  const selectionActionsMotion = usePanelMotion(!!selection, reducedMotion, '4px', () => holder.current?.closest<HTMLElement>('.pdf-pane') || null, 'y', { enter: '--motion-feedback', exit: '--motion-exit' });
+  const selectionActionsMotion = usePanelMotion(!!selection, reducedMotion, '8px', () => holder.current?.closest<HTMLElement>('.pdf-pane') || null, 'y', { enter: '--motion-feedback', exit: '--motion-exit', easing: '--motion-ease-drawer' });
   const selectionForMotion = selection || lastSelection.current;
   const [comment, setComment] = useState('');
   const [ocr, setOcr] = useState<(OcrDialog & { action: PdfRegionAction; result?: ExcerptFlowResult }) | null>(null);
@@ -944,9 +982,10 @@ const PdfPage = memo(function PdfPage({ dark, pdfPath, pdfData, pdfId, page, sca
     let renderTask: any, textTask: InstanceType<typeof pdfjsLib.TextLayer> | undefined;
     let cancelQueue: (() => void) | null = null;
     let cancelScrollWait: (() => void) | null = null;
+    let snapshotTimer: number | undefined;
     const outputScale = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
     const isDark = night.current;
-    const cacheKey = pdfBitmapCacheKey(pdfPath, page, scale, outputScale, isDark);
+    const cacheKey = pdfBitmapCacheKey(pdfPath, page, scale, outputScale, isDark, pdfId);
     const cached = bitmapCache.current.get(cacheKey);
     if (!cached) setLoading(true);
     void (async () => {
@@ -966,6 +1005,7 @@ const PdfPage = memo(function PdfPage({ dark, pdfPath, pdfData, pdfId, page, sca
           setPageSize(prev => prev && prev.width === cached.cssWidth && prev.height === cached.cssHeight ? prev : { width: cached.cssWidth, height: cached.cssHeight });
           raster.current = { source: null, images: null, pdfPage: null, viewport: null, fromDarkCache: isDark };
           setLoading(false);
+          onInitialPaintedRef.current?.();
         } else {
           const queued = renderQueue.current.enqueue(page, async () => {
             if (cancelled || !canvas.current || !textLayer.current) return null;
@@ -1006,7 +1046,7 @@ const PdfPage = memo(function PdfPage({ dark, pdfPath, pdfData, pdfId, page, sca
               if (cancelled || canvas.current !== targetCanvas || !textLayer.current) return null;
               raster.current = { source: null, images: null, pdfPage: loadedPage, viewport: pageViewport, fromDarkCache: false };
             }
-            const actualCacheKey = pdfBitmapCacheKey(pdfPath, page, scale, outputScale, night.current);
+            const actualCacheKey = pdfBitmapCacheKey(pdfPath, page, scale, outputScale, night.current, pdfId);
             bitmapCache.current.set(actualCacheKey, {
               canvas: clonePdfCanvas(targetCanvas),
               cssWidth: pageViewport.width,
@@ -1015,6 +1055,31 @@ const PdfPage = memo(function PdfPage({ dark, pdfPath, pdfData, pdfId, page, sca
               bytes: pixelWidth * pixelHeight * 4,
               hasDarkImages,
             });
+            if (initialPageRef.current && targetCanvas.width > 0 && targetCanvas.height > 0 && typeof targetCanvas.toBlob === 'function') {
+              const snapDark = night.current;
+              const snapCssW = pageViewport.width;
+              const snapCssH = pageViewport.height;
+              snapshotTimer = window.setTimeout(() => {
+                if (cancelled) return;
+                targetCanvas.toBlob(blob => {
+                  if (cancelled || !blob) return;
+                  void blob.arrayBuffer().then(buf => {
+                    if (cancelled) return;
+                    return reader().writePdfPageSnapshot?.({
+                      id: pdfId,
+                      page,
+                      scale,
+                      outputScale,
+                      dark: snapDark,
+                      cssWidth: snapCssW,
+                      cssHeight: snapCssH,
+                      rotation: pageRotation,
+                      bytes: new Uint8Array(buf),
+                    });
+                  }).catch(() => {});
+                }, 'image/webp', 0.9);
+              }, 80);
+            }
             return { pdfPage: loadedPage, viewport: pageViewport };
           });
           cancelQueue = queued.cancel;
@@ -1023,6 +1088,7 @@ const PdfPage = memo(function PdfPage({ dark, pdfPath, pdfData, pdfId, page, sca
           pdfPage = rendered.pdfPage;
           viewport = rendered.viewport;
           setLoading(false);
+          onInitialPaintedRef.current?.();
         }
         if (!pagePainted.current) {
           pagePainted.current = true;
@@ -1066,8 +1132,8 @@ const PdfPage = memo(function PdfPage({ dark, pdfPath, pdfData, pdfId, page, sca
       } catch (error: any) { if (!cancelled && error?.name !== 'RenderingCancelledException') onMessage(`页面显示失败：${error?.message || error}`); }
       finally { if (!cancelled) setLoading(false); }
     })();
-    return () => { cancelled = true; cancelQueue?.(); cancelScrollWait?.(); renderTask?.cancel?.(); textTask?.cancel(); raster.current = null; };
-  }, [pdfPath, page, scale, sharedDocument, bitmapCache, renderQueue, waitForScrollIdle, renderNonce]);
+    return () => { cancelled = true; if (snapshotTimer !== undefined) window.clearTimeout(snapshotTimer); cancelQueue?.(); cancelScrollWait?.(); renderTask?.cancel?.(); textTask?.cancel(); raster.current = null; };
+  }, [pdfPath, pdfId, page, scale, sharedDocument, bitmapCache, renderQueue, waitForScrollIdle, renderNonce]);
 
   useEffect(() => {
     const layer = textLayer.current;

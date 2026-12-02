@@ -1,4 +1,4 @@
-export type ThemeName = 'constructivist' | 'constructivist-paper' | 'constructivist-dark' | 'constructivist-glass-ice' | 'constructivist-glass-warm';
+export type ThemeName = 'constructivist' | 'constructivist-paper' | 'constructivist-dark';
 export type ThemePreference = ThemeName | 'system';
 export type ThemeColor = 'accent' | 'accent-hover' | 'accent-soft' | 'accent-softer' | 'on-accent'
   | 'danger' | 'danger-soft' | 'text' | 'text-muted' | 'text-faint' | 'line' | 'line-strong'

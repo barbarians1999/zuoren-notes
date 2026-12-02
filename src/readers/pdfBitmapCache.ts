@@ -13,8 +13,10 @@ export function pdfBitmapCacheKey(
   scale: number,
   outputScale: number,
   dark: boolean,
+  pdfId?: string,
 ): string {
-  return `${pdfPath}::${page}::${scale.toFixed(3)}::${outputScale.toFixed(2)}::${dark ? 'dark' : 'light'}`;
+  const base = `${pdfPath}::${page}::${scale.toFixed(3)}::${outputScale.toFixed(2)}::${dark ? 'dark' : 'light'}`;
+  return pdfId ? `${base}::${pdfId}` : base;
 }
 
 export class PdfBitmapCache<TCanvas extends { width: number; height: number } = HTMLCanvasElement> {

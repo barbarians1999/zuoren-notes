@@ -1,6 +1,5 @@
-// Refined five-theme palettes: 极简纯白 (constructivist), 温润宣纸 (constructivist-paper),
-// 深墨夜读 (constructivist-dark), 冰蓝水玻 (constructivist-glass-ice),
-// and 暖光水玻 (constructivist-glass-warm). Preserves document contents, typography,
+// Refined three-theme palettes: 极简纯白 (constructivist), 温润宣纸 (constructivist-paper),
+// and 深墨夜读 (constructivist-dark). Preserves document contents, typography,
 // editor history, and reader instance identity.
 const makeTheme = (colorScheme, colors) => Object.freeze({ colorScheme, colors: Object.freeze(colors) });
 
@@ -58,47 +57,10 @@ const night = {
   'selected-row-bg': '#24262d', 'hover-text': '#f28c7b',
 };
 
-// 4. 冰蓝水玻 — Translucent glacier-ice Liquid Glass & crisp azure accents
-const glassIce = {
-  ...day,
-  line: '#d9e3f0', 'line-strong': '#a6b5c8',
-  surface: '#ffffff', 'surface-subtle': '#f6f9fe', 'surface-muted': '#eaf1fb',
-  canvas: '#ebf2fb', sidebar: '#eef4fc', chrome: '#eaf1fb', hover: '#e1ebf8',
-  scrollbar: '#8c99ad', 'code-bg': '#edf3fb',
-  accent: '#0c63cc', 'accent-hover': '#0952ab', 'accent-soft': '#e8f1fc', 'accent-softer': '#f4f8fe', 'on-accent': '#ffffff',
-  'action-bg': '#0c63cc', 'action-hover': '#0952ab', 'on-action': '#ffffff',
-  'mode-bg': '#ffffff', 'on-mode': '#0c63cc',
-  text: '#171c26', 'text-muted': '#4d5565', 'text-faint': '#545d6e',
-  heading: '#171c26', link: '#0c63cc', quote: '#4d5565', 'quote-line': '#8c99ad',
-  'toast-bg': '#171c26', 'toast-text': '#ffffff',
-  'epub-icon-bg': '#e5f2ee', 'epub-icon-text': '#23624d',
-  'topbar-bg': '#eaf1fb', 'topbar-text': '#171c26', 'topbar-hover': '#0c63cc',
-  'selected-row-bg': '#ffffff', 'hover-text': '#0c63cc',
-};
-
-// 5. 暖光水玻 — Warm pearl-champagne Liquid Glass & soft terracotta accents
-const glassWarm = {
-  ...paperDay,
-  line: '#e6dfd3', 'line-strong': '#b5ab9c',
-  surface: '#fffefb', 'surface-subtle': '#fbf8f3', 'surface-muted': '#f2ece2',
-  canvas: '#f4efe6', sidebar: '#f6f1e8', chrome: '#f3ede3', hover: '#eae3d6',
-  scrollbar: '#948b7e', 'code-bg': '#f2ece2',
-  accent: '#a83c2e', 'accent-hover': '#8f3125', 'accent-soft': '#f7ece9', 'accent-softer': '#fcf6f4', 'on-accent': '#ffffff',
-  'action-bg': '#a83c2e', 'action-hover': '#8f3125', 'on-action': '#ffffff',
-  'mode-bg': '#fffefb', 'on-mode': '#a83c2e',
-  text: '#28231e', 'text-muted': '#5b5147', 'text-faint': '#60564c',
-  heading: '#28231e', link: '#a83c2e', quote: '#5b5147', 'quote-line': '#a19688',
-  'toast-bg': '#28231e', 'toast-text': '#fffefb',
-  'topbar-bg': '#f3ede3', 'topbar-text': '#28231e', 'topbar-hover': '#a83c2e',
-  'selected-row-bg': '#ffffff', 'hover-text': '#a83c2e',
-};
-
 const THEMES = Object.freeze({
   constructivist: makeTheme('light', day),
   'constructivist-paper': makeTheme('light', paperDay),
   'constructivist-dark': makeTheme('dark', night),
-  'constructivist-glass-ice': makeTheme('light', glassIce),
-  'constructivist-glass-warm': makeTheme('light', glassWarm),
 });
 
 function parseThemePreference(saved) {

@@ -98,6 +98,47 @@ export function useLayoutMotion(
   useLayoutEffect(() => () => { animation.current?.cancel(); }, []);
 }
 
+// Track active layout-coupled drawers per .app host so heavy readers (e.g. EPUB)
+// can defer expensive reflows until the drawer animation finishes.
+const activeDrawerAnimations = new WeakMap<HTMLElement, number>();
+function beginDrawerMotion(node: HTMLElement): () => void {
+  const app = node.closest<HTMLElement>('.app');
+  if (!app) return () => {};
+  activeDrawerAnimations.set(app, (activeDrawerAnimations.get(app) ?? 0) + 1);
+  app.dataset.drawerMotion = 'running';
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    const next = Math.max(0, (activeDrawerAnimations.get(app) ?? 1) - 1);
+    if (next > 0) {
+      activeDrawerAnimations.set(app, next);
+      return;
+    }
+    activeDrawerAnimations.delete(app);
+    delete app.dataset.drawerMotion;
+    try {
+      app.dispatchEvent(new CustomEvent('zuoren:drawer-settled'));
+    } catch {}
+  };
+}
+
+function syncPanelInteraction(node: HTMLElement, open: boolean, focus: RefObject<() => HTMLElement | null>) {
+  const activeElement = document.activeElement;
+  const focusWasInside = !open && node.contains(activeElement);
+  if (open) {
+    node.style.pointerEvents = '';
+    node.inert = false;
+  } else {
+    node.style.pointerEvents = 'none';
+    if (focusWasInside) {
+      const target = focus.current();
+      if (target?.isConnected && !node.contains(target) && !target.closest('[inert]')) target.focus({ preventScroll: true });
+    }
+    node.inert = true;
+  }
+}
+
 // Keep layout stable during motion. Hidden panels are inert until removed.
 export function usePanelMotion(
   open: boolean,
@@ -105,7 +146,7 @@ export function usePanelMotion(
   direction: string,
   returnFocus: () => HTMLElement | null,
   axis: 'x' | 'y' | 'scale' | 'opacity' = 'x',
-  durationVariables: { enter?: string; exit?: string; initial?: boolean } = {},
+  durationVariables: { enter?: string; exit?: string; initial?: boolean; easing?: string } = {},
 ) {
   const [present, setPresent] = useState(open);
   const ref = useRef<HTMLElement>(null);
@@ -121,22 +162,16 @@ export function usePanelMotion(
     if (!node) { animation.current?.cancel(); animation.current = null; initialized.current = true; return; }
     const previous = animation.current;
     const style = getComputedStyle(node);
-    const activeElement = document.activeElement;
-    const focusWasInside = !open && node.contains(activeElement);
-    if (open) {
-      node.style.pointerEvents = '';
-      node.inert = false;
-    } else {
-      node.style.pointerEvents = 'none';
-      if (focusWasInside) {
-        const target = focus.current();
-        if (target?.isConnected && !node.contains(target) && !target.closest('[inert]')) target.focus({ preventScroll: true });
-      }
-      node.inert = true;
-    }
-    const enterEasing = motionText(style, '--motion-ease-enter', 'cubic-bezier(.22,1,.36,1)');
-    const exitEasing = motionText(style, '--motion-ease-exit', 'cubic-bezier(.36,0,.58,1)');
-    const translate = (offset: string) => axis === 'scale' ? (offset === '0' ? 'translateY(0) scale(1)' : 'translateY(5px) scale(.972)') : axis === 'opacity' ? 'none' : `translate${axis.toUpperCase()}(${offset})`;
+    syncPanelInteraction(node, open, focus);
+    const enterEasing = durationVariables.easing
+      ? motionText(style, durationVariables.easing, 'cubic-bezier(.32,.72,0,1)')
+      : motionText(style, '--motion-ease-enter', 'cubic-bezier(.22,1,.36,1)');
+    const exitEasing = durationVariables.easing
+      ? motionText(style, durationVariables.easing, 'cubic-bezier(.32,.72,0,1)')
+      : motionText(style, '--motion-ease-exit', 'cubic-bezier(.36,0,.58,1)');
+    const scaleClosed = direction === 'down' ? 'translateY(-5px) scale(.972)' : 'translateY(5px) scale(.972)';
+    const scaleOvershoot = direction === 'down' ? 'translateY(.5px) scale(1.003)' : 'translateY(-1px) scale(1.005)';
+    const translate = (offset: string) => axis === 'scale' ? (offset === '0' ? 'translateY(0) scale(1)' : scaleClosed) : axis === 'opacity' ? 'none' : `translate${axis.toUpperCase()}(${offset})`;
     const from = previous ? { transform: style.transform, opacity: style.opacity } :
       { transform: open ? translate(direction) : translate('0'), opacity: open ? 0 : 1 };
     previous?.cancel(); animation.current = null;
@@ -146,7 +181,7 @@ export function usePanelMotion(
       return;
     }
     initialized.current = true;
-    const frames = open ? axis === 'scale' ? [from, { transform: 'translateY(-1px) scale(1.005)', opacity: 1, offset: .72 }, { transform: 'translateY(0) scale(1)', opacity: 1 }] : [from, { transform: translate('0'), opacity: 1 }] :
+    const frames = open ? axis === 'scale' ? [from, { transform: scaleOvershoot, opacity: 1, offset: .72 }, { transform: 'translateY(0) scale(1)', opacity: 1 }] : [from, { transform: translate('0'), opacity: 1 }] :
       [from, { opacity: from.opacity, offset: .35 }, { transform: translate(direction), opacity: 0 }];
     const duration = open
       ? motionNumber(style, durationVariables.enter || '--motion-panel', 200)
@@ -164,7 +199,319 @@ export function usePanelMotion(
         setPresent(false);
       } else { animation.current = null; next?.cancel?.(); }
     }).catch(() => {});
-  }, [open, present, reduced, direction, axis, durationVariables.enter, durationVariables.exit, durationVariables.initial]);
+  }, [open, present, reduced, direction, axis, durationVariables.enter, durationVariables.exit, durationVariables.initial, durationVariables.easing]);
+  useLayoutEffect(() => () => { animation.current?.cancel(); }, []);
+  return { present, ref };
+}
+
+// Synchronized flex-footprint drawer animation for sidebars and outline panels.
+// Animates margin + clip-path together so adjacent panes expand/contract smoothly
+// with the drawer instead of snapping in a single frame.
+export function useDrawerMotion(
+  open: boolean,
+  reduced: boolean,
+  edge: 'left' | 'right',
+  returnFocus: () => HTMLElement | null,
+) {
+  const [present, setPresent] = useState(open);
+  const ref = useRef<HTMLElement>(null);
+  const animation = useRef<Animation | null>(null);
+  const drawerLease = useRef<(() => void) | null>(null);
+  const initialized = useRef(false);
+  const previousReduced = useRef(reduced);
+  const focus = useRef(returnFocus); focus.current = returnFocus;
+  useLayoutEffect(() => {
+    const preferenceChanged = previousReduced.current !== reduced;
+    previousReduced.current = reduced;
+    if (open && !present) { animation.current?.cancel(); animation.current = null; setPresent(true); return; }
+    const node = ref.current;
+    if (!node) {
+      animation.current?.cancel(); animation.current = null;
+      drawerLease.current?.(); drawerLease.current = null;
+      initialized.current = true;
+      return;
+    }
+    const previous = animation.current;
+    const marginProp = edge === 'left' ? 'marginLeft' : 'marginRight';
+    const otherMarginProp = edge === 'left' ? 'marginRight' : 'marginLeft';
+    const liveStyle = getComputedStyle(node);
+    const liveMargin = liveStyle[marginProp];
+    const liveOpacity = liveStyle.opacity;
+    const liveClip = liveStyle.clipPath;
+    const liveTransform = liveStyle.transform;
+
+    const activeElement = document.activeElement;
+    const focusWasInside = !open && node.contains(activeElement);
+    if (open) {
+      node.style.pointerEvents = '';
+      node.inert = false;
+    } else {
+      node.style.pointerEvents = 'none';
+      if (focusWasInside) {
+        const target = focus.current();
+        if (target?.isConnected && !node.contains(target) && !target.closest('[inert]')) target.focus({ preventScroll: true });
+      }
+      node.inert = true;
+    }
+
+    const previousLease = drawerLease.current;
+    drawerLease.current = null;
+    previous?.cancel();
+    animation.current = null;
+
+    if (reduced || preferenceChanged || !initialized.current) {
+      initialized.current = true;
+      previousLease?.();
+      if (!open) setPresent(false);
+      return;
+    }
+    initialized.current = true;
+
+    const restStyle = getComputedStyle(node);
+    const restMargin = parseFloat(restStyle[marginProp]) || 0;
+    const otherMargin = parseFloat(restStyle[otherMarginProp]) || 0;
+    const parentGap = node.parentElement ? (parseFloat(getComputedStyle(node.parentElement).columnGap) || 0) : 0;
+    const width = node.offsetWidth || parseFloat(restStyle.width) || 0;
+    if (width <= 0) {
+      previousLease?.();
+      if (!open) setPresent(false);
+      return;
+    }
+
+    const flexFootprint = Math.max(0, width + restMargin + otherMargin + parentGap);
+    const collapsedMargin = `${restMargin - flexFootprint}px`;
+    const expandedMargin = `${restMargin}px`;
+    const clipAmount = Math.max(flexFootprint, width);
+    const collapsedClip = edge === 'left'
+      ? `inset(-12px -12px -16px ${clipAmount}px)`
+      : `inset(-12px ${clipAmount}px -16px -12px)`;
+    const expandedClip = 'inset(-12px -12px -16px -12px)';
+    const collapsedShift = edge === 'left' ? 'translateX(-10px)' : 'translateX(10px)';
+
+    const from: Keyframe = previous
+      ? {
+          [marginProp]: liveMargin,
+          clipPath: liveClip && liveClip.startsWith('inset(') ? liveClip : (open ? collapsedClip : expandedClip),
+          transform: liveTransform === 'none' || !liveTransform ? 'translateX(0px)' : liveTransform,
+          opacity: liveOpacity,
+        }
+      : open
+        ? { [marginProp]: collapsedMargin, clipPath: collapsedClip, transform: collapsedShift, opacity: 0 }
+        : { [marginProp]: expandedMargin, clipPath: expandedClip, transform: 'translateX(0px)', opacity: 1 };
+
+    const frames: Keyframe[] = open
+      ? [
+          from,
+          { opacity: 1, offset: 0.68 },
+          { [marginProp]: expandedMargin, clipPath: expandedClip, transform: 'translateX(0px)', opacity: 1 },
+        ]
+      : [
+          from,
+          { opacity: 0.55, offset: 0.42 },
+          { [marginProp]: collapsedMargin, clipPath: collapsedClip, transform: collapsedShift, opacity: 0 },
+        ];
+
+    const duration = open
+      ? motionNumber(restStyle, '--motion-drawer-enter', 280)
+      : motionNumber(restStyle, '--motion-drawer-exit', 230);
+    const easing = motionText(restStyle, '--motion-ease-drawer', 'cubic-bezier(.32,.72,0,1)');
+
+    const nextLease = beginDrawerMotion(node);
+    previousLease?.();
+    let next: Animation | null | undefined;
+    try { next = node.animate(frames, { duration, easing, fill: 'both' }); }
+    catch { nextLease(); if (!open) setPresent(false); return; }
+    if (!next) { nextLease(); if (!open) setPresent(false); return; }
+    animation.current = next;
+    drawerLease.current = nextLease;
+    next.finished?.then(() => {
+      if (animation.current !== next) return;
+      const lease = drawerLease.current;
+      drawerLease.current = null;
+      lease?.();
+      if (!open) {
+        setPresent(false);
+      } else {
+        animation.current = null;
+        next?.cancel?.();
+      }
+    }).catch(() => {});
+  }, [open, present, reduced, edge]);
+  useLayoutEffect(() => () => {
+    animation.current?.cancel();
+    drawerLease.current?.();
+    drawerLease.current = null;
+  }, []);
+  return { present, ref };
+}
+
+// Synchronized vertical flex-footprint reveal for in-flow top bars (.find-bar, .pdf-find-bar)
+// so adjacent bodies glide down/up in lockstep instead of snapping in a single frame.
+export function useTopBarMotion(
+  open: boolean,
+  reduced: boolean,
+  returnFocus: () => HTMLElement | null,
+  durationVariables: { enter?: string; exit?: string } = {},
+) {
+  const [present, setPresent] = useState(open);
+  const ref = useRef<HTMLElement>(null);
+  const animation = useRef<Animation | null>(null);
+  const initialized = useRef(false);
+  const previousReduced = useRef(reduced);
+  const focus = useRef(returnFocus); focus.current = returnFocus;
+  useLayoutEffect(() => {
+    const preferenceChanged = previousReduced.current !== reduced;
+    previousReduced.current = reduced;
+    if (open && !present) { animation.current?.cancel(); animation.current = null; setPresent(true); return; }
+    const node = ref.current;
+    if (!node) { animation.current?.cancel(); animation.current = null; initialized.current = true; return; }
+    const previous = animation.current;
+    const liveStyle = getComputedStyle(node);
+    const liveMarginTop = liveStyle.marginTop;
+    const liveClip = liveStyle.clipPath;
+    const liveOpacity = liveStyle.opacity;
+    syncPanelInteraction(node, open, focus);
+    previous?.cancel();
+    animation.current = null;
+    if (reduced || preferenceChanged || !initialized.current) {
+      initialized.current = true;
+      if (!open) setPresent(false);
+      return;
+    }
+    initialized.current = true;
+    const restStyle = getComputedStyle(node);
+    const restMarginTop = parseFloat(restStyle.marginTop) || 0;
+    const restMarginBottom = parseFloat(restStyle.marginBottom) || 0;
+    const parentGap = node.parentElement ? (parseFloat(getComputedStyle(node.parentElement).rowGap) || 0) : 0;
+    const height = node.offsetHeight || parseFloat(restStyle.height) || 0;
+    if (height <= 0) {
+      if (!open) setPresent(false);
+      return;
+    }
+    const flexFootprint = Math.max(0, height + restMarginTop + restMarginBottom + parentGap);
+    const collapsedMargin = `${restMarginTop - flexFootprint}px`;
+    const expandedMargin = `${restMarginTop}px`;
+    const collapsedClip = `inset(${flexFootprint}px -12px -16px -12px)`;
+    const expandedClip = 'inset(0px -12px -16px -12px)';
+    const from: Keyframe = previous
+      ? {
+          marginTop: liveMarginTop,
+          clipPath: liveClip && liveClip.startsWith('inset(') ? liveClip : (open ? collapsedClip : expandedClip),
+          opacity: liveOpacity,
+        }
+      : open
+        ? { marginTop: collapsedMargin, clipPath: collapsedClip, opacity: 0 }
+        : { marginTop: expandedMargin, clipPath: expandedClip, opacity: 1 };
+    const frames: Keyframe[] = open
+      ? [from, { opacity: 1, offset: 0.65 }, { marginTop: expandedMargin, clipPath: expandedClip, opacity: 1 }]
+      : [from, { opacity: 0.45, offset: 0.4 }, { marginTop: collapsedMargin, clipPath: collapsedClip, opacity: 0 }];
+    const duration = open
+      ? motionNumber(restStyle, durationVariables.enter || '--motion-find-enter', 220)
+      : motionNumber(restStyle, durationVariables.exit || '--motion-find-exit', 160);
+    const easing = motionText(restStyle, '--motion-ease-drawer', 'cubic-bezier(.32,.72,0,1)');
+    let next: Animation | null | undefined;
+    try { next = node.animate(frames, { duration, easing, fill: 'both' }); }
+    catch { if (!open) setPresent(false); return; }
+    if (!next) { if (!open) setPresent(false); return; }
+    animation.current = next;
+    next.finished?.then(() => {
+      if (animation.current !== next) return;
+      if (!open) {
+        setPresent(false);
+      } else {
+        animation.current = null;
+        next?.cancel?.();
+      }
+    }).catch(() => {});
+  }, [open, present, reduced, durationVariables.enter, durationVariables.exit]);
+  useLayoutEffect(() => () => { animation.current?.cancel(); }, []);
+  return { present, ref };
+}
+
+// Smooth height + padding collapse/expand for disclosure lists (e.g. .epub-annotation-list).
+export function useCollapseMotion(
+  open: boolean,
+  reduced: boolean,
+  returnFocus: () => HTMLElement | null,
+  durationVariables: { enter?: string; exit?: string } = {},
+) {
+  const [present, setPresent] = useState(open);
+  const ref = useRef<HTMLElement>(null);
+  const animation = useRef<Animation | null>(null);
+  const initialized = useRef(false);
+  const previousReduced = useRef(reduced);
+  const focus = useRef(returnFocus); focus.current = returnFocus;
+  useLayoutEffect(() => {
+    const preferenceChanged = previousReduced.current !== reduced;
+    previousReduced.current = reduced;
+    if (open && !present) { animation.current?.cancel(); animation.current = null; setPresent(true); return; }
+    const node = ref.current;
+    if (!node) { animation.current?.cancel(); animation.current = null; initialized.current = true; return; }
+    const previous = animation.current;
+    const liveStyle = getComputedStyle(node);
+    const liveHeight = liveStyle.height;
+    const livePadTop = liveStyle.paddingTop;
+    const livePadBottom = liveStyle.paddingBottom;
+    const liveOpacity = liveStyle.opacity;
+    syncPanelInteraction(node, open, focus);
+    previous?.cancel();
+    animation.current = null;
+    if (reduced || preferenceChanged || !initialized.current) {
+      initialized.current = true;
+      if (!open) setPresent(false);
+      return;
+    }
+    initialized.current = true;
+    const restStyle = getComputedStyle(node);
+    const parsedHeight = parseFloat(restStyle.height);
+    const height = (Number.isFinite(parsedHeight) && parsedHeight > 0 ? parsedHeight : 0) || node.offsetHeight || 0;
+    if (height <= 0) {
+      if (!open) setPresent(false);
+      return;
+    }
+    const padTop = restStyle.paddingTop || '0px';
+    const padBottom = restStyle.paddingBottom || '0px';
+    const expanded: Keyframe = {
+      height: `${height}px`,
+      paddingTop: padTop,
+      paddingBottom: padBottom,
+      opacity: 1,
+      overflow: 'hidden',
+    };
+    const collapsed: Keyframe = {
+      height: '0px',
+      paddingTop: '0px',
+      paddingBottom: '0px',
+      opacity: 0,
+      overflow: 'hidden',
+    };
+    const from: Keyframe = previous
+      ? { height: liveHeight, paddingTop: livePadTop, paddingBottom: livePadBottom, opacity: liveOpacity, overflow: 'hidden' }
+      : open
+        ? collapsed
+        : expanded;
+    const frames: Keyframe[] = open
+      ? [from, { opacity: 1, offset: 0.65 }, expanded]
+      : [from, { opacity: 0.45, offset: 0.4 }, collapsed];
+    const duration = open
+      ? motionNumber(restStyle, durationVariables.enter || '--motion-find-enter', 220)
+      : motionNumber(restStyle, durationVariables.exit || '--motion-find-exit', 160);
+    const easing = motionText(restStyle, '--motion-ease-drawer', 'cubic-bezier(.32,.72,0,1)');
+    let next: Animation | null | undefined;
+    try { next = node.animate(frames, { duration, easing, fill: 'both' }); }
+    catch { if (!open) setPresent(false); return; }
+    if (!next) { if (!open) setPresent(false); return; }
+    animation.current = next;
+    next.finished?.then(() => {
+      if (animation.current !== next) return;
+      if (!open) {
+        setPresent(false);
+      } else {
+        animation.current = null;
+        next?.cancel?.();
+      }
+    }).catch(() => {});
+  }, [open, present, reduced, durationVariables.enter, durationVariables.exit]);
   useLayoutEffect(() => () => { animation.current?.cancel(); }, []);
   return { present, ref };
 }

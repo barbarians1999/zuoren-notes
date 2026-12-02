@@ -13,9 +13,9 @@ function contrast(a, b) {
 }
 
 test('legacy, custom and invalid theme preferences resolve safely', () => {
-  assert.deepEqual(Object.keys(THEMES), ['constructivist', 'constructivist-paper', 'constructivist-dark', 'constructivist-glass-ice', 'constructivist-glass-warm']);
+  assert.deepEqual(Object.keys(THEMES), ['constructivist', 'constructivist-paper', 'constructivist-dark']);
   for (const name of Object.keys(THEMES)) assert.equal(parseThemePreference(name), name);
-  for (const invalid of [null, undefined, '', 'unknown', '__proto__', 'constructor', {}, Object.create(null)]) {
+  for (const invalid of [null, undefined, '', 'unknown', '__proto__', 'constructor', {}, Object.create(null), 'constructivist-glass-ice', 'constructivist-glass-warm']) {
     assert.equal(parseThemePreference(invalid), 'constructivist');
   }
   for (const legacy of ['light', 'blue-white', 'red-white']) assert.equal(parseThemePreference(legacy), 'constructivist');
@@ -29,11 +29,9 @@ test('legacy, custom and invalid theme preferences resolve safely', () => {
   assert.equal(THEMES['constructivist-dark'].colorScheme, 'dark');
   assert.equal(THEMES.constructivist.colorScheme, 'light');
   assert.equal(THEMES['constructivist-paper'].colorScheme, 'light');
-  assert.equal(THEMES['constructivist-glass-ice'].colorScheme, 'light');
-  assert.equal(THEMES['constructivist-glass-warm'].colorScheme, 'light');
   assert.equal(resolveTheme('constructivist-paper', true), 'constructivist-paper');
-  assert.equal(resolveTheme('constructivist-glass-ice', true), 'constructivist-glass-ice');
-  assert.equal(resolveTheme('constructivist-glass-warm', true), 'constructivist-glass-warm');
+  assert.equal(resolveTheme('constructivist-glass-ice', true), 'constructivist');
+  assert.equal(resolveTheme('constructivist-glass-warm', true), 'constructivist');
 });
 
 test('three themes keep mark highlight semantics and layered surfaces intact', () => {
@@ -87,10 +85,4 @@ test('three themes expose distinct minimal white, warm stationery and layered da
   assert.equal(n.accent, '#e87461');
   assert.ok(contrast(n['brand-yellow'], n.surface) >= 4.5);
   assert.ok(contrast(n['line-strong'], n.surface) >= 3);
-  const ice = THEMES['constructivist-glass-ice'].colors;
-  assert.equal(ice.canvas, '#ebf2fb');
-  assert.equal(ice.accent, '#0c63cc');
-  const warm = THEMES['constructivist-glass-warm'].colors;
-  assert.equal(warm.canvas, '#f4efe6');
-  assert.equal(warm.accent, '#a83c2e');
 });

@@ -275,6 +275,8 @@ export interface ReaderApi {
   noteHistory(path: string): Promise<HistoryEntry[]>;
   openPdf(path: string): Promise<{ data?: Uint8Array; size?: number; rangeMode?: boolean; meta: PdfMeta; path: string }>;
   readPdfRange(input: { path: string; begin: number; end: number }): Promise<Uint8Array>;
+  readPdfPageSnapshot?(input: { id: string; page: number; scale: number; outputScale: number; dark: boolean }): Promise<{ bytes: Uint8Array; cssWidth: number; cssHeight: number; rotation: 0 | 90 | 180 | 270 } | null>;
+  writePdfPageSnapshot?(input: { id: string; page: number; scale: number; outputScale: number; dark: boolean; cssWidth: number; cssHeight: number; rotation: 0 | 90 | 180 | 270; bytes: Uint8Array }): Promise<boolean>;
   savePdfMeta(input: { path: string; meta: PdfMeta }): Promise<boolean>;
   openEpub(path: string): Promise<{ data: Uint8Array; meta: EpubMeta; warnings?: string[]; path: string }>;
   saveEpubMeta(input: { path: string; meta: EpubMeta }): Promise<boolean>;

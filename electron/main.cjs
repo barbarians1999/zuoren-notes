@@ -16,6 +16,7 @@ const { installWindowFocus } = require('./window-focus.cjs');
 const { installFileRefreshShortcut } = require('./file-refresh-shortcut.cjs');
 const { noteImageBytes, openImage } = require('./note-image.cjs');
 const { isAbsoluteFilePath, normalizeFilePath, filePathKey } = require('../src/pathIdentity.cjs');
+const { PdfPreviewCache } = require('./pdf-preview-cache.cjs');
 
 if (process.env.ZHAOYE_TEST_USER_DATA) app.setPath('userData', process.env.ZHAOYE_TEST_USER_DATA);
 else app.setPath('userData', path.join(app.getPath('appData'), '照页'));
@@ -27,6 +28,7 @@ if (process.env.ZUOREN_DISABLE_GPU === '1') {
 
 protocol.registerSchemesAsPrivileged([{ scheme: 'reader-asset', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
 const store = new FileStore();
+const pdfPreviewCache = new PdfPreviewCache();
 const fileMoves = new FileMoves(store, {
   journal: new MoveJournal(path.join(app.getPath('userData'), 'file-move-transactions')),
   onPrepare: async plan => {
@@ -289,6 +291,8 @@ function installHandlers() {
     return pdf;
   });
   handle('read-pdf-range', async (_event, input) => store.readPdfRange(input.path, input.begin, input.end));
+  handle('read-pdf-page-snapshot', async (_event, input) => pdfPreviewCache.read(input));
+  handle('write-pdf-page-snapshot', async (_event, input) => pdfPreviewCache.write(input));
   handle('save-pdf-meta', async (_event, input) => store.savePdf(await store.checked(input.path), input.meta));
   handle('open-epub', async (_event, file) => {
     const book = await store.epub(await store.checked(file));
@@ -620,6 +624,7 @@ else {
     await Promise.all([
       fileMoves.journal.load(),
       store.loadIdentityCache(path.join(app.getPath('userData'), 'content-identity-cache.json')),
+      pdfPreviewCache.init(path.join(app.getPath('userData'), 'pdf-page-cache')),
     ]);
     let settings = await restoreGrants().catch(() => emptySettings());
     const hadPendingMoves = fileMoves.journal.hasPending;
@@ -640,5 +645,8 @@ else {
     app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(settings); });
   });
 }
-app.on('will-quit', () => { void store.flushIdentityCache().catch(() => {}); });
+app.on('will-quit', () => {
+  void store.flushIdentityCache().catch(() => {});
+  void pdfPreviewCache.flush().catch(() => {});
+});
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

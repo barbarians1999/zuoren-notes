@@ -14,7 +14,7 @@ import { AnnotationCommentEditor } from './AnnotationCommentEditor';
 import type { EpubSearchResult } from './epubSearch';
 import type { ExcerptFlowResult } from './excerptFlow';
 import { NOTE_FONT_FACES_CSS } from '../noteFonts';
-import { ReducedMotionContext, motionNumber, motionText, usePanelMotion } from '../uiMotion';
+import { ReducedMotionContext, motionNumber, motionText, useCollapseMotion, usePanelMotion } from '../uiMotion';
 import headingFontUrl from '../assets/SourceHanSerifSC-VF.woff2?url';
 
 function showEpubHighlight(rendition: Rendition, range: string) {
@@ -194,10 +194,11 @@ export function EpubPane({ epub, theme, noteBodyFont, readingSize, headerTarget,
   const [loading, setLoading] = useState(true);
   const [selection, setSelection] = useState<Pick<EpubAnnotation, 'cfiRange' | 'quote' | 'chapterHref' | 'chapterLabel'> | null>(null);
   const lastSelection = useRef<typeof selection>(null); if (selection) lastSelection.current = selection;
-  const searchMotion = usePanelMotion(searchOpen, reducedMotion, '4px', () => headerTarget?.querySelector<HTMLElement>('[aria-label="在 EPUB 中查找"]') || host.current?.querySelector('iframe') || null, 'y', { enter: '--motion-feedback', exit: '--motion-exit' });
-  const selectionMotion = usePanelMotion(!!selection, reducedMotion, '4px', () => host.current?.querySelector('iframe') || null, 'y', { enter: '--motion-feedback', exit: '--motion-exit' });
+  const searchMotion = usePanelMotion(searchOpen, reducedMotion, '24px', () => headerTarget?.querySelector<HTMLElement>('[aria-label="在 EPUB 中查找"]') || host.current?.querySelector('iframe') || null, 'x', { enter: '--motion-find-enter', exit: '--motion-find-exit', easing: '--motion-ease-drawer' });
+  const selectionMotion = usePanelMotion(!!selection, reducedMotion, '-8px', () => host.current?.querySelector('iframe') || null, 'y', { enter: '--motion-feedback', exit: '--motion-exit', easing: '--motion-ease-drawer' });
   const [comment, setComment] = useState('');
   const [annotationsOpen, setAnnotationsOpen] = useState(() => (epub.meta.annotations?.length || 0) > 0);
+  const annotationsMotion = useCollapseMotion(annotationsOpen, reducedMotion, () => null);
   const [editingAnnotation, setEditingAnnotation] = useState<string | null>(null);
   const [savingAnnotation, setSavingAnnotation] = useState(false);
   const [flashId, setFlashId] = useState<string | null>(null);
@@ -328,12 +329,14 @@ export function EpubPane({ epub, theme, noteBodyFont, readingSize, headerTarget,
     rendition.on('selected', selectedListener);
 
     let resizeFrame = 0;
-    const resizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(entries => {
-      const bounds = entries[0]?.contentRect;
-      if (!bounds || bounds.width < 1 || bounds.height < 1 || disposed || interactions.current.closing) return;
+    let pendingDrawerResize = false;
+    const appHost = element.closest<HTMLElement>('.app');
+    const scheduleResize = () => {
       if (resizeFrame) cancelAnimationFrame(resizeFrame);
       resizeFrame = requestAnimationFrame(() => {
         resizeFrame = 0;
+        const bounds = element.getBoundingClientRect();
+        if (bounds.width < 1 || bounds.height < 1) return;
         const manager = (rendition as Rendition & { manager?: { resize?: (width: number, height: number) => void } }).manager;
         if (!disposed && !interactions.current.closing && manager?.resize) {
           try {
@@ -347,7 +350,23 @@ export function EpubPane({ epub, theme, noteBodyFont, readingSize, headerTarget,
           } catch { /* ePub may be between view unload/load */ }
         }
       });
+    };
+    const resizeObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(entries => {
+      const bounds = entries[0]?.contentRect;
+      if (!bounds || bounds.width < 1 || bounds.height < 1 || disposed || interactions.current.closing) return;
+      if (appHost?.dataset.drawerMotion === 'running') {
+        pendingDrawerResize = true;
+        return;
+      }
+      pendingDrawerResize = false;
+      scheduleResize();
     });
+    const onDrawerSettled = () => {
+      if (!pendingDrawerResize || disposed || interactions.current.closing) return;
+      pendingDrawerResize = false;
+      scheduleResize();
+    };
+    appHost?.addEventListener('zuoren:drawer-settled', onDrawerSettled);
     resizeObserver?.observe(element);
     const restoreRenderedPosition = (_section: unknown, view: any) => {
       const anchor = positionAnchor.current, token = resizeRestoreToken;
@@ -485,6 +504,7 @@ export function EpubPane({ epub, theme, noteBodyFont, readingSize, headerTarget,
       else element.setAttribute('tabindex', previousTabIndex);
       rendition.hooks.content.deregister(applyCurrentTheme);
       rendition.hooks.render.deregister(applyCurrentTheme);
+      appHost?.removeEventListener('zuoren:drawer-settled', onDrawerSettled);
       resizeObserver?.disconnect();
       if (resizeFrame) cancelAnimationFrame(resizeFrame);
       if (pageFadeFrame) cancelAnimationFrame(pageFadeFrame);
@@ -745,7 +765,7 @@ export function EpubPane({ epub, theme, noteBodyFont, readingSize, headerTarget,
         <button className="epub-annotation-toggle" aria-expanded={annotationsOpen} onClick={() => setAnnotationsOpen(value => !value)}>标注（{epub.meta.annotations.length}）{annotationsOpen ? '　收起' : '　展开'}</button>
         {deletedAnnotation && <div className="inline-undo" role="status">已取消高亮<button onClick={() => void undoDelete()} disabled={savingAnnotation}>撤销</button><button aria-label="关闭撤销提示" onClick={() => setDeletedAnnotation(null)}>×</button></div>}
       </div>
-      {annotationsOpen && <div className="epub-annotation-list">{epub.meta.annotations.map(annotation => <div className={'epub-annotation-item ' + (flashId === annotation.id ? 'current' : '')} data-epub-annotation={annotation.id} key={annotation.id}>
+      {annotationsMotion.present && <div ref={annotationsMotion.ref as RefObject<HTMLDivElement | null>} className="epub-annotation-list" aria-hidden={!annotationsOpen}>{epub.meta.annotations.map(annotation => <div className={'epub-annotation-item ' + (flashId === annotation.id ? 'current' : '')} data-epub-annotation={annotation.id} key={annotation.id}>
         {editingAnnotation === annotation.id ? <AnnotationCommentEditor comment={annotation.comment || ''} busy={savingAnnotation}
           onSave={value => void saveAnnotationComment(annotation, value)} onCancel={() => setEditingAnnotation(null)}/> : <>
           <button className="epub-annotation-quote" title="跳转到这条标注" onClick={() => void jumpAnnotation(annotation)}><span>{annotation.quote}</span>{annotation.comment && <small>{annotation.comment}</small>}</button>

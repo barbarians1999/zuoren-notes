@@ -27,7 +27,7 @@ import { filePathKey } from './pathIdentity.cjs';
 import { THEMES, parseThemePreference, resolveTheme, themeVariables, type ThemeName } from './appearanceTheme.cjs';
 import './styles.css';
 import { useFullscreenChrome } from './useFullscreenChrome';
-import { ReducedMotionContext, useLayoutMotion, usePanelMotion, useTabMotion, useControlFeedback, useSegmentedPillMotion } from './uiMotion';
+import { ReducedMotionContext, useDrawerMotion, useLayoutMotion, usePanelMotion, useTabMotion, useControlFeedback, useSegmentedPillMotion } from './uiMotion';
 import { ContextMenu, ToastMessage, useOverlayFocus } from './ui/overlays';
 import { PaneSplitter } from './ui/PaneSplitter';
 import './ui/chrome.css';
@@ -111,7 +111,7 @@ function App() {
   const [deleteEcho, setDeleteEcho] = useState(() => { try { return localStorage.getItem('zhaoye-delete-echo') === 'true'; } catch { return false; } });
   const [systemReduced, setSystemReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
   const motionReduced = reduceMotion || systemReduced;
-  const sidebarMotion = usePanelMotion(sidebar, motionReduced || !sessionReady, '-100%', () => document.querySelector('.sidebar-toggle'));
+  const sidebarMotion = useDrawerMotion(sidebar, motionReduced || !sessionReady, 'left', () => document.querySelector('.sidebar-toggle'));
   useTabMotion(noteTabsTarget, motionReduced);
   useEffect(() => { try { localStorage.setItem('zhaoye-reduce-motion', String(reduceMotion)); } catch {} }, [reduceMotion]);
   useEffect(() => { try { localStorage.setItem('zhaoye-edit-motion', String(editMotion)); } catch {} }, [editMotion]);
@@ -326,7 +326,7 @@ function App() {
   useEffect(() => {
     if (!directoryMotion?.active) return;
     const sequence = directoryMotion.sequence;
-    const timer = window.setTimeout(() => setDirectoryMotion(current => current?.sequence === sequence ? { ...current, active: false } : current), 320);
+    const timer = window.setTimeout(() => setDirectoryMotion(current => current?.sequence === sequence ? { ...current, active: false } : current), 380);
     return () => window.clearTimeout(timer);
   }, [directoryMotion]);
 
@@ -489,6 +489,14 @@ function App() {
     const timeout = window.setTimeout(() => void saveSessionNow(), 300);
     return () => window.clearTimeout(timeout);
   }, [sessionReady, saveSessionNow]);
+
+  useEffect(() => {
+    if (!sessionReady) return;
+    const timer = window.setTimeout(() => {
+      void import('./readers/PdfPane').then(mod => mod.warmPdfWorker()).catch(() => {});
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [sessionReady]);
 
   const promptReaderSaveFailure = useCallback((actionLabel: string, retry: () => Promise<void>, discard: () => Promise<void>) => {
     const activeReader = readerSession.currentPdf() || readerSession.currentEpub();
@@ -1053,7 +1061,7 @@ function App() {
           const activePath = entry.kind === 'file' ? entry.type === 'pdf' ? activePdf?.path : entry.type === 'epub' ? activeEpub?.path : workspace.currentDocument()?.note.path : null;
           const renaming = inlineEntryEdit?.kind === 'rename' && inlineEntryEdit.entry?.path === entry.path;
           const body = renaming ? <><input ref={inlineEntryInputRef} className="inline-entry-input" aria-label={'重命名 ' + entry.name} value={inlineEntryEdit!.value} disabled={inlineEntryEdit!.busy} onChange={event => setInlineEntryEdit(value => value && ({ ...value, value: event.target.value }))} onKeyDown={event => { event.stopPropagation(); if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return; if (event.key === 'Enter') void commitInline(); if (event.key === 'Escape') setInlineEntryEdit(null); }} />{inlineEntryEdit?.error && <small className="inline-entry-error">{inlineEntryEdit.error}</small>}</> : <><span className={entry.kind === 'folder' ? 'folder-icon' : 'file-icon ' + entry.type}>{entry.kind === 'folder' ? <Folder size={17}/> : entry.type === 'pdf' ? 'PDF' : entry.type === 'epub' ? 'EPUB' : 'MD'}</span><span className="file-name">{entry.name}</span></>;
-          return renaming ? <div className="file-row inline-entry-row" key={entry.path}>{body}</div> : <button {...fileMoveUi.entryProps(entry)} data-entry-path={entry.path} title={entry.path} className={'file-row ' + (activePath === entry.path ? 'selected' : '')} key={entry.path} style={{ '--folder-row-delay': `${Math.min(index, 3) * 18}ms` } as React.CSSProperties} onContextMenu={event => showContext(event, entry)} onClick={event => void openBrowserEntry(entry, event.ctrlKey)} onDoubleClick={() => void openBrowserEntry(entry, true)}>{body}{entry.kind === 'folder' && <ChevronRight size={14} className="folder-enter"/>}</button>;
+          return renaming ? <div className="file-row inline-entry-row" key={entry.path}>{body}</div> : <button {...fileMoveUi.entryProps(entry)} data-entry-path={entry.path} title={entry.path} className={'file-row ' + (activePath === entry.path ? 'selected' : '')} key={entry.path} style={{ '--folder-row-delay': `${Math.min(index, 6) * 16}ms` } as React.CSSProperties} onContextMenu={event => showContext(event, entry)} onClick={event => void openBrowserEntry(entry, event.ctrlKey)} onDoubleClick={() => void openBrowserEntry(entry, true)}>{body}{entry.kind === 'folder' && <ChevronRight size={14} className="folder-enter"/>}</button>;
         }) : visibleRecent.map(file => { const activePath = file.type === 'pdf' ? activePdf?.path : file.type === 'epub' ? activeEpub?.path : workspace.currentDocument()?.note.path; return <button title={file.path} className={'file-row ' + (activePath === file.path ? 'selected' : '')} key={file.path} onContextMenu={event => showContext(event, { ...file, kind: 'file' })} onClick={event => void openEntry(file, { replaceCurrentNote: !event.ctrlKey })} onDoubleClick={() => void openEntry(file)}><span className={'file-icon ' + file.type}>{file.type === 'pdf' ? 'PDF' : file.type === 'epub' ? 'EPUB' : 'MD'}</span><span className="file-name">{file.name}</span></button>; })}{!(root ? visibleDirectory.length : visibleRecent.length) && <div className="empty-small"><FolderOpen size={20}/><span>{root ? '这个文件夹里没有可阅读的文件' : '打开文件夹后，资料会显示在这里'}</span></div>}
         </div>
       </aside>}
@@ -1115,8 +1123,6 @@ function App() {
               ['constructivist', '极简纯白', <span className="theme-swatch" style={{ background: 'linear-gradient(135deg, #ffffff 55%, #f4f4f2 55%)', borderColor: '#d0d0ca' }}/>],
               ['constructivist-paper', '温润宣纸', <span className="theme-swatch" style={{ background: 'linear-gradient(135deg, #fefcf8 55%, #f5f2eb 55%)', borderColor: '#d8d2c6' }}/>],
               ['constructivist-dark', '深墨夜读', <span className="theme-swatch" style={{ background: 'linear-gradient(135deg, #1b1c20 55%, #141518 55%)', borderColor: '#5a5d66' }}/>],
-              ['constructivist-glass-ice', '冰蓝水玻', <span className="theme-swatch" style={{ background: 'linear-gradient(135deg, #ffffff 35%, #b8d8fa 75%, #69acf8 100%)', borderColor: '#a6c4e8' }}/>],
-              ['constructivist-glass-warm', '暖光水玻', <span className="theme-swatch" style={{ background: 'linear-gradient(135deg, #fffdf9 40%, #f4dec8 78%, #d48b7e 100%)', borderColor: '#d9c6b4' }}/>],
               ['system', '跟随系统', <Monitor size={15}/>],
             ] as const).map(([value, label, icon]) => <button key={value} className={themePreference === value ? 'active' : ''} aria-pressed={themePreference === value} onClick={() => setThemePreference(value)}>{icon}<span>{label}</span></button>)}
           </div>

@@ -37,6 +37,11 @@ export class PdfRenderQueue {
     return this.active;
   }
 
+  setMaxConcurrent(limit: number): void {
+    this.maxConcurrent = Math.max(1, Math.floor(limit));
+    this.pump();
+  }
+
   enqueue<T>(page: number, run: () => Promise<T>): { promise: Promise<T>; cancel: () => void } {
     let item!: QueuedTask<T>;
     const promise = new Promise<T>((resolve, reject) => {

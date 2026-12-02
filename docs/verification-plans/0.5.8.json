@@ -1,0 +1,33 @@
+{
+  "reason": "Directed Windows verification for 0.5.8 covering Liquid Glass theme removal, synchronized drawer/folder/Ctrl+F/mode-switch/overlay animations, and large-PDF >16 MiB range reassembly + CFF CIDFont fast-path + cross-book/disk snapshot caching across source and packaged builds.",
+  "source": [
+    "tests/about-smoke.cjs",
+    "tests/appearance-smoke.cjs",
+    "tests/chrome-interaction-smoke.cjs",
+    "tests/editor-polish-smoke.cjs",
+    "tests/epub-search-smoke.cjs",
+    "tests/epub-workspace-smoke.cjs",
+    "tests/fullscreen-chrome-smoke.cjs",
+    "tests/list-alignment-smoke.cjs",
+    "tests/pdf-range-smoke.cjs",
+    "tests/pdf-toolbar-smoke.cjs",
+    "tests/reader-reliability-smoke.cjs",
+    "tests/themes-smoke.cjs",
+    "tests/ui-motion-smoke.cjs"
+  ],
+  "packaged": [
+    "tests/about-smoke.cjs",
+    "tests/appearance-smoke.cjs",
+    "tests/chrome-interaction-smoke.cjs",
+    "tests/editor-polish-smoke.cjs",
+    "tests/epub-search-smoke.cjs",
+    "tests/epub-workspace-smoke.cjs",
+    "tests/fullscreen-chrome-smoke.cjs",
+    "tests/list-alignment-smoke.cjs",
+    "tests/pdf-range-smoke.cjs",
+    "tests/pdf-toolbar-smoke.cjs",
+    "tests/reader-reliability-smoke.cjs",
+    "tests/themes-smoke.cjs",
+    "tests/ui-motion-smoke.cjs"
+  ]
+}

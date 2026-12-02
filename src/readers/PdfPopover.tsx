@@ -6,7 +6,7 @@ export function PdfPopover({ open, root, anchor, children, className }: {
   children: ReactNode; className: string;
 }) {
   const reducedMotion = useContext(ReducedMotionContext);
-  const motion = usePanelMotion(open, reducedMotion, '4px', () => root.current, 'y', { enter: '--motion-feedback', exit: '--motion-exit' });
+  const motion = usePanelMotion(open, reducedMotion, '8px', () => root.current, 'y', { enter: '--motion-feedback', exit: '--motion-exit', easing: '--motion-ease-drawer' });
   const host = motion.ref as RefObject<HTMLDivElement | null>;
   const previousChildren = useRef(children); if (open) previousChildren.current = children;
   const [position, setPosition] = useState<{ left: number; top: number; maxWidth: number; visibility: 'visible' | 'hidden' }>({ left: 0, top: 0, maxWidth: 400, visibility: 'hidden' });

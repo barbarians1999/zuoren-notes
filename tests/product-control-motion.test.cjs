@@ -11,3 +11,200 @@ test('actual directory loader clears refresh motion and rejects a late old refre
  const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),{stripTypeScriptTypes}=require('node:module');const { rememberRootDirectory, resolveRootDirectory }=require('../src/workspace/folderRoots.cjs');const source=fs.readFileSync(path.join(__dirname,'../src/main.tsx'),'utf8');const start=source.indexOf('const loadDirectory = useCallback(')+'const loadDirectory = useCallback('.length,end=source.indexOf('}, []);',start)+1;assert.ok(start>0&&end>start);const calls=[];let epoch=0,directory=null,motion={sequence:1,direction:'enter',active:true};const sequence={current:1};const loader=vm.runInNewContext(stripTypeScriptTypes('('+source.slice(start,end)+')'),{directoryRequest:{current:{begin(){const mine=++epoch;return()=>mine===epoch;}}},reader:()=>({listDirectory:()=>new Promise(resolve=>calls.push(resolve)),updateSettings:()=>Promise.resolve({})}),setFileContextMenu(){},setInlineEntryEdit(){},setDirectoryMotion:value=>motion=typeof value==='function'?value(motion):value,directoryMotionSequence:sequence,setDirectory:value=>directory=value,rememberRootDirectory,resolveRootDirectory,rootDirectoriesRef:{current:{}},setRootDirectories(){},settingsLoadedRef:{current:false}});
  const refresh=loader('/root','/root');calls.shift()({directory:'/root'});await refresh;assert.equal(motion.active,false);assert.equal(motion.sequence,1);const old=loader('/root','/root');const finishOld=calls.shift(),next=loader('/root','/root/child','enter');calls.shift()({directory:'/root/child'});await next;assert.equal(motion.active,true);assert.equal(motion.sequence,2);finishOld({directory:'/root'});await old;assert.equal(directory.directory,'/root/child');assert.equal(motion.active,true,'stale refresh must not cancel current navigation');const back=loader('/root','/root','exit');calls.shift()({directory:'/root'});await back;assert.equal(motion.direction,'exit');assert.equal(motion.sequence,3);
 });
+
+function drawer(edge='left'){
+  const d=dom(),h=hooks(),u=ui(d,h),parent=new d.El(),node=new d.El('aside'),origin=new d.El('button');
+  parent.computedColumnGap='12px';
+  parent.append(node);
+  node.offsetWidth=248;
+  if(edge==='left'){node.computedMarginLeft='-10px';node.computedMarginRight='-10px';}
+  else{node.offsetWidth=186;parent.computedColumnGap='18px';}
+  let value;
+  const render=(open,reduced=false)=>value=h.render(()=>u.useDrawerMotion(open,reduced,edge,()=>origin),p=>{p.ref.current=p.present?node:null;});
+  return{...d,h,u,parent,node,origin,render,get value(){return value;}};
+}
+
+test('drawer uses synchronized flex-footprint margin + clipPath for left and right edges, restores focus, and coordinates settle events',async()=>{
+  const left=drawer('left');
+  let settled=0;
+  left.doc.app.addEventListener('zuoren:drawer-settled',()=>{settled++;});
+  left.render(true);
+  assert.equal(left.animations.length,0,'initial mount does not animate');
+  left.doc.activeElement=left.node;
+  left.render(false);
+  assert.equal(left.value.present,true);
+  assert.equal(left.node.inert,true);
+  assert.equal(left.doc.activeElement,left.origin);
+  assert.equal(left.doc.app.dataset.drawerMotion,'running');
+  const exit=left.animations.at(-1);
+  assert.equal(exit.options.duration,230);
+  assert.equal(exit.frames[0].marginLeft,'-10px');
+  assert.equal(exit.frames[2].marginLeft,'-250px');
+  assert.equal(exit.frames[2].clipPath,'inset(-12px -12px -16px 248px)');
+  exit.finish();
+  await Promise.resolve();
+  left.render(false);
+  assert.equal(left.value.present,false);
+  assert.equal(left.doc.app.dataset.drawerMotion,undefined);
+  assert.equal(settled,1);
+  left.h.unmount();
+
+  const right=drawer('right');
+  right.render(false);
+  assert.equal(right.value.present,false);
+  right.render(true);
+  const enter=right.animations.at(-1);
+  assert.equal(enter.options.duration,280);
+  assert.equal(enter.frames[0].marginRight,'-204px');
+  assert.equal(enter.frames[0].clipPath,'inset(-12px 204px -16px -12px)');
+  assert.equal(enter.frames[2].marginRight,'0px');
+  assert.equal(enter.frames[2].clipPath,'inset(-12px -12px -16px -12px)');
+  enter.finish();
+  await Promise.resolve();
+  assert.equal(right.doc.app.dataset.drawerMotion,undefined);
+  right.h.unmount();
+});
+
+test('rapid drawer interruption preserves live margin/clipPath and keeps drawerMotion lease continuous',async()=>{
+  const f=drawer('right');
+  let settled=0;
+  f.doc.app.addEventListener('zuoren:drawer-settled',()=>{settled++;});
+  f.render(true);
+  f.render(false);
+  const closing=f.animations.at(-1);
+  f.node.computedMarginRight='-120px';
+  f.node.computedOpacity='0.52';
+  f.node.computedClipPath='inset(-12px 120px -16px -12px)';
+  f.render(true);
+  assert.equal(f.doc.app.dataset.drawerMotion,'running');
+  assert.equal(settled,0,'interruption keeps drawerMotion active without premature settle');
+  const reopen=f.animations.at(-1);
+  assert.equal(reopen.frames[0].marginRight,'-120px');
+  assert.equal(reopen.frames[0].clipPath,'inset(-12px 120px -16px -12px)');
+  assert.equal(reopen.frames[0].opacity,'0.52');
+  closing.finish();
+  await Promise.resolve();
+  f.render(true);
+  assert.equal(reopen.playState,'running');
+  assert.equal(f.doc.app.dataset.drawerMotion,'running');
+  reopen.finish();
+  await Promise.resolve();
+  assert.equal(settled,1);
+  assert.equal(f.doc.app.dataset.drawerMotion,undefined);
+  f.h.unmount();
+});
+
+test('drawer reduced motion cancels active animation and settles immediately without replay',()=>{
+  const f=drawer('left');
+  let settled=0;
+  f.doc.app.addEventListener('zuoren:drawer-settled',()=>{settled++;});
+  f.render(true);
+  f.render(false);
+  const closing=f.animations.at(-1);
+  assert.equal(f.doc.app.dataset.drawerMotion,'running');
+  f.render(false,true);
+  assert.equal(closing.playState,'idle');
+  assert.equal(f.value.present,false);
+  assert.equal(f.doc.app.dataset.drawerMotion,undefined);
+  assert.equal(settled,1);
+  const count=f.animations.length;
+  f.render(false,false);
+  assert.equal(f.animations.length,count);
+  f.h.unmount();
+});
+
+function topBar(){
+  const d=dom(),h=hooks(),u=ui(d,h),parent=new d.El(),node=new d.El('div'),origin=new d.El('button');
+  parent.computedRowGap='8px';
+  parent.append(node);
+  node.offsetHeight=36;
+  node.computedMarginTop='4px';
+  node.computedMarginBottom='8px';
+  let value;
+  const render=(open,reduced=false)=>value=h.render(()=>u.useTopBarMotion(open,reduced,()=>origin),p=>{p.ref.current=p.present?node:null;});
+  return{...d,h,u,parent,node,origin,render,get value(){return value;}};
+}
+
+test('topBar uses synchronized vertical footprint marginTop + clipPath, restores focus, and supports mid-flight interruption',async()=>{
+  const f=topBar();
+  f.render(false);
+  assert.equal(f.value.present,false);
+  f.render(true);
+  const enter=f.animations.at(-1);
+  assert.equal(enter.options.duration,220);
+  // footprint = 36 + 4 + 8 + 8 = 56; collapsedMargin = 4 - 56 = -52px
+  assert.equal(enter.frames[0].marginTop,'-52px');
+  assert.equal(enter.frames[0].clipPath,'inset(56px -12px -16px -12px)');
+  assert.equal(enter.frames[2].marginTop,'4px');
+  assert.equal(enter.frames[2].clipPath,'inset(0px -12px -16px -12px)');
+  enter.finish();
+  await Promise.resolve();
+  f.doc.activeElement=f.node;
+  f.render(false);
+  assert.equal(f.node.inert,true);
+  assert.equal(f.doc.activeElement,f.origin);
+  const exit=f.animations.at(-1);
+  assert.equal(exit.options.duration,160);
+  assert.equal(exit.frames[2].marginTop,'-52px');
+  assert.equal(exit.frames[2].clipPath,'inset(56px -12px -16px -12px)');
+  // Reopen mid-flight continues smoothly from live marginTop/clipPath/opacity.
+  f.node.computedMarginTop='-24px';
+  f.node.computedClipPath='inset(28px -12px -16px -12px)';
+  f.node.computedOpacity='0.48';
+  f.render(true);
+  const reopen=f.animations.at(-1);
+  assert.equal(reopen.frames[0].marginTop,'-24px');
+  assert.equal(reopen.frames[0].clipPath,'inset(28px -12px -16px -12px)');
+  assert.equal(reopen.frames[0].opacity,'0.48');
+  exit.finish();
+  await Promise.resolve();
+  f.render(true);
+  assert.equal(f.value.present,true);
+  assert.equal(reopen.playState,'running');
+  f.render(false,true);
+  assert.equal(f.value.present,false);
+  assert.equal(reopen.playState,'idle');
+  f.h.unmount();
+});
+
+function collapseBox(){
+  const d=dom(),h=hooks(),u=ui(d,h),node=new d.El('div'),origin=new d.El('button');
+  node.offsetHeight=120;
+  node.computedHeight='120px';
+  node.computedPaddingTop='6px';
+  node.computedPaddingBottom='10px';
+  let value;
+  const render=(open,reduced=false)=>value=h.render(()=>u.useCollapseMotion(open,reduced,()=>origin),p=>{p.ref.current=p.present?node:null;});
+  return{...d,h,u,node,origin,render,get value(){return value;}};
+}
+
+test('collapseMotion animates height + padding smoothly, supports interruption, and respects reduced motion',async()=>{
+  const f=collapseBox();
+  f.render(false);
+  f.render(true);
+  const enter=f.animations.at(-1);
+  assert.equal(enter.options.duration,220);
+  assert.equal(enter.frames[0].height,'0px');
+  assert.equal(enter.frames[0].paddingTop,'0px');
+  assert.equal(enter.frames[2].height,'120px');
+  assert.equal(enter.frames[2].paddingBottom,'10px');
+  enter.finish();
+  await Promise.resolve();
+  f.render(false);
+  const exit=f.animations.at(-1);
+  assert.equal(exit.options.duration,160);
+  assert.equal(exit.frames[2].height,'0px');
+  f.node.computedHeight='54px';
+  f.node.computedPaddingTop='3px';
+  f.node.computedPaddingBottom='5px';
+  f.node.computedOpacity='0.44';
+  f.render(true);
+  const reopen=f.animations.at(-1);
+  assert.equal(reopen.frames[0].height,'54px');
+  assert.equal(reopen.frames[0].paddingTop,'3px');
+  assert.equal(reopen.frames[0].opacity,'0.44');
+  f.render(false,true);
+  assert.equal(f.value.present,false);
+  assert.equal(reopen.playState,'idle');
+  f.h.unmount();
+});
