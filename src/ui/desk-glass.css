@@ -107,7 +107,9 @@
     .search-scope-switch,
     .search-scope-switch button,
     .result-root-tag,
-    .find-bar
+    .find-bar,
+    .pdf-find-bar,
+    .epub-search-panel
   ) {
     corner-shape: round;
   }
@@ -1506,11 +1508,94 @@
 }
 
 .app[data-theme^="constructivist"] .settings-popover,
-.app[data-theme^="constructivist"] .find-bar {
+.app[data-theme^="constructivist"] .find-bar,
+.app[data-theme^="constructivist"] .pdf-find-bar,
+.app[data-theme^="constructivist"] .epub-search-panel {
   border-radius: 18px;
   border: 1px solid var(--glass-border);
   background: var(--glass-bg-strong);
   box-shadow: var(--glass-shadow), 0 8px 22px rgba(0, 0, 0, 0.12);
+}
+
+.app[data-theme^="constructivist"] :is(.find-bar, .pdf-find-bar) button {
+  border-radius: 999px;
+  transition: color var(--motion-feedback) var(--motion-ease-enter), background-color var(--motion-feedback) var(--motion-ease-enter);
+}
+
+.app[data-theme^="constructivist"] :is(.find-bar, .pdf-find-bar) button:not(:disabled):hover {
+  background: var(--pill-hover);
+  color: var(--text);
+}
+
+.app[data-theme^="constructivist"] :is(.find-bar, .pdf-find-bar) button.selected:not(:disabled):hover {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.app[data-theme^="constructivist"] :is(.find-bar, .pdf-find-bar) button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.app[data-theme^="constructivist"] .find-bar .find-replace-action {
+  padding: 3px 9px;
+}
+
+.app[data-theme^="constructivist"] .epub-search-panel {
+  top: 12px;
+  right: 12px;
+  bottom: 12px;
+  width: min(320px, calc(100% - 24px));
+  padding: 14px;
+  gap: 10px;
+}
+
+.app[data-theme^="constructivist"] .epub-search-field {
+  height: 34px;
+}
+
+.app[data-theme^="constructivist"] :is(.epub-search-head button, .epub-search-query > button) {
+  min-width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  transition: color var(--motion-feedback) var(--motion-ease-enter), background-color var(--motion-feedback) var(--motion-ease-enter);
+}
+
+.app[data-theme^="constructivist"] :is(.epub-search-head button, .epub-search-query > button):not(:disabled):hover {
+  background: var(--pill-hover);
+  color: var(--text);
+}
+
+.app[data-theme^="constructivist"] .epub-search-query > button.selected:not(:disabled):hover {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.app[data-theme^="constructivist"] :is(.epub-search-head button, .epub-search-query > button):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.app[data-theme^="constructivist"] .epub-search-results button {
+  border-radius: 12px;
+  border: 1px solid var(--card-border);
+  background: var(--card-bg);
+  transition: border-color var(--motion-feedback) var(--motion-ease-enter), background-color var(--motion-feedback) var(--motion-ease-enter);
+}
+
+.app[data-theme^="constructivist"] .epub-search-results button:not(:disabled):hover {
+  background: var(--pill-hover);
+  border-color: var(--glass-border);
+}
+
+.app[data-theme^="constructivist"] .epub-search-results button.current {
+  border-color: color-mix(in srgb, var(--accent) 46%, var(--card-border));
+  background: var(--accent-soft);
+}
+
+.app[data-theme^="constructivist"] .epub-search-results button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .app[data-theme^="constructivist"] .selection-toolbar,
@@ -1654,6 +1739,17 @@
 
 .app[data-theme^="constructivist"] .note-pane > .find-bar {
   border-radius: calc(var(--card-radius) - 1px);
+}
+
+.app[data-theme^="constructivist"] .pdf-pane > .pdf-find-bar {
+  border-radius: calc(var(--card-radius) - 1px);
+  margin-bottom: 8px;
+  transition: margin-right var(--motion-drawer-exit) var(--motion-ease-drawer);
+}
+
+.app[data-theme^="constructivist"] .pdf-pane:has(.pdf-reader-body > .pdf-outline[aria-hidden="false"]) > .pdf-find-bar {
+  margin-right: min(var(--zuoren-outline-width, 186px), 40%);
+  transition-duration: var(--motion-drawer-enter);
 }
 
 .app[data-theme^="constructivist"] .note-pane > .note-image-paste-status {

@@ -118,6 +118,22 @@ test('shared chrome preserves focus, async failures and confirmed copy feedback'
       await pdfSearchTrigger.click(); const pdfFind = page.locator('.pdf-find-bar'); await pdfFind.waitFor();
       await page.waitForFunction(() => document.querySelector('.pdf-find-bar')?.getAnimations().length > 0);
       assert.equal(await pdfFind.evaluate(el => el.getAnimations()[0]?.effect.getTiming().duration), 220);
+      const pdfSearchInput = pdfFind.getByRole('textbox', { name: 'PDF 查找文本', exact: true });
+      await pdfSearchInput.focus();
+      const pdfSearchStyle = await pdfFind.evaluate(bar => {
+        const shell = bar.querySelector('.search.find-search'), input = bar.querySelector('input');
+        const barStyle = getComputedStyle(bar), shellStyle = getComputedStyle(shell), inputStyle = getComputedStyle(input);
+        return {
+          barRadius: parseFloat(barStyle.borderRadius),
+          shellRadius: parseFloat(shellStyle.borderRadius),
+          inputBorderTop: inputStyle.borderTopWidth,
+          inputOutline: inputStyle.outlineStyle,
+        };
+      });
+      assert.ok(pdfSearchStyle.barRadius >= 16, `PDF find bar uses rounded Constructivist card corners (${pdfSearchStyle.barRadius}px)`);
+      assert.ok(pdfSearchStyle.shellRadius >= 16, `PDF search field uses pill wrapper (${pdfSearchStyle.shellRadius}px)`);
+      assert.equal(pdfSearchStyle.inputBorderTop, '0px');
+      assert.equal(pdfSearchStyle.inputOutline, 'none');
       await pdfFind.getByRole('button', { name: '关闭 PDF 查找', exact: true }).click();
       await page.waitForFunction(() => document.querySelector('.pdf-find-bar')?.inert === true);
       const pdfFindExit = await pdfFind.evaluate(el => ({ hidden: el.getAttribute('aria-hidden'), duration: el.getAnimations()[0]?.effect.getTiming().duration }));

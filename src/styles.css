@@ -1239,9 +1239,12 @@ body.is-file-dragging, body.is-file-dragging * { cursor: grabbing !important; us
 .epub-search-panel { position: absolute; z-index: 8; top: 10px; right: 10px; bottom: 10px; width: min(320px, calc(100% - 20px)); display: flex; flex-direction: column; gap: 10px; padding: 14px; background: var(--surface); color: var(--text); border: 1px solid var(--line-strong); border-radius: var(--radius); box-shadow: 0 8px 30px #0003; }
 .epub-search-head, .epub-search-query { display: flex; align-items: center; gap: 8px; }
 .epub-search-head strong { flex: 1; font-size: 13px; }
-.epub-search-head button, .epub-search-query button { min-width: 28px; height: 28px; padding: 3px; }
-.epub-search-query input { flex: 1; min-width: 0; height: 30px; font-size: 13px; }
-.epub-search-query button.selected { background: var(--accent-soft); color: var(--accent); }
+.epub-search-head button, .epub-search-query > button { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; height: 28px; padding: 3px 6px; color: var(--text-muted); font-size: 12px; }
+.epub-search-field { flex: 1; min-width: 0; height: 34px; }
+.epub-search-field > svg { flex: none; }
+.epub-search-field input { flex: 1 1 auto; width: 100%; min-width: 0; height: auto; padding: 0; border: 0; outline: 0; background: transparent; box-shadow: none; font-size: 13px; }
+.epub-search-field input:focus-visible { outline: 0; }
+.epub-search-query > button.selected { background: var(--accent-soft); color: var(--accent); }
 .epub-search-status, .epub-search-warning { margin: 0; color: var(--text-muted); font-size: 12px; line-height: 1.5; }
 .epub-search-warning { color: var(--danger); }
 .epub-search-results { min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
@@ -1578,6 +1581,8 @@ body.is-file-dragging, body.is-file-dragging * { cursor: grabbing !important; us
   box-shadow: none;
   font-size: 12px;
 }
+.find-bar .find-search input:focus-visible,
+.pdf-find-bar .find-search input:focus-visible { outline: 0; }
 .find-bar button {
   min-width: 27px;
   min-height: 27px;
@@ -1601,16 +1606,17 @@ body.is-file-dragging, body.is-file-dragging * { cursor: grabbing !important; us
   display: flex;
   align-items: center;
   gap: 5px;
-  padding: 4px 10px;
+  padding: 4px 9px;
   border-bottom: 1px solid var(--line);
   background: var(--surface-subtle);
   color: var(--text-muted);
-  overflow: hidden;
 }
-.pdf-find-bar > svg { flex: none; }
-.pdf-find-bar input { flex: 1 1 180px; width: auto; min-width: 80px; max-width: 240px; height: 27px; padding: 3px 7px; font-size: 12px; }
+.pdf-find-bar .find-search { flex: 1 1 180px; width: auto; min-width: 80px; max-width: 260px; }
+.pdf-find-bar .find-search > svg { flex: none; }
+.pdf-find-bar .find-search input { flex: 1 1 auto; width: 100%; min-width: 0; height: auto; padding: 0; border: 0; outline: 0; background: transparent; box-shadow: none; font-size: 12px; }
 .pdf-find-progress { min-width: 96px; color: var(--text-faint); font-size: 11px; white-space: nowrap; }
-.pdf-find-bar button { min-width: 27px; height: 27px; padding: 3px 6px; color: var(--text-muted); font-size: 12px; }
+.pdf-find-progress:empty { display: none; }
+.pdf-find-bar button { display: inline-flex; align-items: center; justify-content: center; min-width: 27px; min-height: 27px; height: 27px; padding: 3px 6px; color: var(--text-muted); font-size: 12px; }
 .pdf-find-bar button.selected { color: var(--accent); background: var(--accent-soft); }
 .pdf-find-bar button:disabled { opacity: .4; }
 .save-now { color: var(--accent) !important; }
@@ -2217,7 +2223,7 @@ body.is-file-dragging, body.is-file-dragging * { cursor: grabbing !important; us
 .pdf-page-inner .pdf-stage { display: block; }
 .pdf-page-inner .canvas-holder { box-shadow: none; }
 .pdf-page-inner .annotation-list { display: none; }
-.pdf-pane .textLayer ::selection { color: transparent; background: rgba(65, 139, 225, .28); }
+.pdf-pane .textLayer ::selection,
 .pdf-pane.pdf-text-selected .textLayer ::selection,
 .pdf-pane .textLayer br::selection { color: transparent; background: transparent; }
 .pdf-text-selection { position: absolute; border: 0; background: rgba(65, 139, 225, .28); pointer-events: none; }
@@ -2244,12 +2250,12 @@ body.is-file-dragging, body.is-file-dragging * { cursor: grabbing !important; us
 
 @container (max-width: 680px) {
   .pdf-find-progress { display: none; }
-  .pdf-find-bar input { max-width: none; }
+  .pdf-find-bar .find-search { max-width: none; }
 }
 
 @container (max-width: 440px) {
   .pdf-find-bar { gap: 3px; padding-inline: 6px; }
-  .pdf-find-bar > svg { display: none; }
+  .pdf-find-bar .find-search > svg { display: none; }
   .pdf-find-bar button { min-width: 25px; padding-inline: 4px; }
   .pdf-find-bar .find-count { min-width: 38px; }
 }
@@ -2281,8 +2287,7 @@ body.is-file-dragging, body.is-file-dragging * { cursor: grabbing !important; us
   .selection-toolbar, .selection-toolbar button,
   .selection-actions, .selection-actions button, .selection-actions input,
   .epub-selection-actions, .epub-selection-actions button, .epub-selection-actions input,
-  .epub-annotation-item button, .annotation-comment-editor textarea,
-  .epub-search-panel, .epub-search-panel button, .epub-search-panel input
+  .epub-annotation-item button, .annotation-comment-editor textarea
 ) { border-radius: var(--control-radius); }
 .app[data-theme^="constructivist"] .layout-tabs { border-radius: var(--radius); }
 .app[data-theme^="constructivist"] .layout-tabs button { border-radius: calc(var(--radius) - 3px); }
@@ -2405,10 +2410,10 @@ body.is-file-dragging, body.is-file-dragging * { cursor: grabbing !important; us
   transition: transform var(--motion-press) var(--motion-ease-enter);
 }
 .app[data-motion="full"] :is(.body > .sidebar button, .pane-toolbar button, .pdf-tools button, .selection-actions button, .annotation-list button, .modal-backdrop button, .toast button):not(:disabled):active > :is(svg, span, b) { transform: scale(1.025); }
-.app :is(.file-context-menu button, .tab-context-menu button, .note-outline button, .pdf-outline button, .epub-search-panel button, .epub-annotation-item button, .empty-tab-actions button, .find-bar button) > :is(svg, span, b) {
+.app :is(.file-context-menu button, .tab-context-menu button, .note-outline button, .pdf-outline button, .epub-search-panel button, .epub-annotation-item button, .empty-tab-actions button, .find-bar button, .pdf-find-bar button) > :is(svg, span, b) {
   transition: color var(--motion-feedback) var(--motion-ease-enter), transform var(--motion-press) var(--motion-ease-enter);
 }
-.app[data-motion="full"] :is(.file-context-menu button, .tab-context-menu button, .note-outline button, .pdf-outline button, .epub-search-panel button, .epub-annotation-item button, .empty-tab-actions button, .find-bar button):not(:disabled):active > :is(svg, span, b) { transform: scale(1.025); }
+.app[data-motion="full"] :is(.file-context-menu button, .tab-context-menu button, .note-outline button, .pdf-outline button, .epub-search-panel button, .epub-annotation-item button, .empty-tab-actions button, .find-bar button, .pdf-find-bar button):not(:disabled):active > :is(svg, span, b) { transform: scale(1.025); }
 .cm-md-image { display: inline-block; max-width: min(100%, 42rem); max-height: 32rem; object-fit: contain; vertical-align: middle; cursor: pointer; }
 .cm-md-image-error { outline: 1px dashed var(--text-faint); }
 .cm-md-inline-code-content { border-radius: 3px; padding: .06em .28em; background: color-mix(in srgb, var(--accent) 9%, var(--surface)); color: var(--accent); white-space: pre-wrap; }

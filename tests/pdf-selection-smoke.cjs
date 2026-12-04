@@ -348,18 +348,51 @@ test('PDF native dragging, page geometry, safe text actions, copy and menu delet
     await jump(3); assert.equal(await page.locator('[data-pdf-page="3"] [data-annotation-id="' + old.id + '"]').count(), 1);
     assert.deepEqual((await readMeta(count)).annotations.find(item => item.id === old.id), old, 'legacy coordinates never rewritten');
   });
-  await t.test('fragmented Chinese text selection uses native dragging without inserted spaces or BR artifacts', async () => {
-    // Emulate the individual Chinese glyph spans produced by PDF.js, keeping
-    // this synthetic geometry fixture separate from real PDF page assertions.
+  await t.test('fragmented Chinese text selection uses flat overlay while held and after release without inserted spaces or BR artifacts', async () => {
+    // Emulate individual Chinese glyph spans with mixed fallback heights produced by PDF.js,
+    // keeping this synthetic geometry fixture separate from real PDF page assertions.
     await jump(3); await layer(3).evaluate(el => {
       el.replaceChildren();
-      ['剩', '余', '价', '值'].forEach((text, i) => { const span = document.createElement('span'); span.textContent = text; span.style.cssText = `left:${30 + i * 20}px;top:45px;font:20px SimSun;transform:none`; el.append(span); });
+      ['剩', '余', '价', '值'].forEach((text, i) => {
+        const span = document.createElement('span'); span.textContent = text;
+        span.style.cssText = i % 2 ? `left:${30 + i * 20}px;top:43px;font:24px SimSun;transform:none` : `left:${30 + i * 20}px;top:45px;font:20px SimSun;transform:none`;
+        el.append(span);
+      });
       el.append(document.createElement('br'));
-      ['劳', '动'].forEach((text, i) => { const span = document.createElement('span'); span.textContent = text; span.style.cssText = `left:${30 + i * 20}px;top:80px;font:20px SimSun;transform:none`; el.append(span); });
+      ['劳', '动'].forEach((text, i) => {
+        const span = document.createElement('span'); span.textContent = text;
+        span.style.cssText = i % 2 ? `left:${30 + i * 20}px;top:78px;font:24px SimSun;transform:none` : `left:${30 + i * 20}px;top:80px;font:20px SimSun;transform:none`;
+        el.append(span);
+      });
       const helper = document.createElement('span'); helper.role = 'img'; helper.textContent = 'helper'; el.append(helper);
     });
-    await drag([3, 0, 0, false], [3, 5, 0, true]); assert.equal(await copy(), '剩余价值\n劳动');
-    assert.equal(await page.locator('.pdf-text-selection').count(), 2); await cancel();
+    const a = await point(3, 0, 0, false), b = await point(3, 5, 0, true);
+    await page.mouse.move(a.x, a.y); await page.mouse.down();
+    for (let step = 1; step <= 8; step++) {
+      await page.mouse.move(a.x + (b.x - a.x) * step / 8, a.y + (b.y - a.y) * step / 8);
+      await page.evaluate(() => new Promise(requestAnimationFrame));
+    }
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    const held = await page.evaluate(() => ({
+      native: getComputedStyle(document.querySelector('[data-pdf-page="3"] .textLayer span'), '::selection').backgroundColor,
+      count: document.querySelectorAll('.pdf-text-selection').length,
+      actions: document.querySelectorAll('.pdf-text-actions').length,
+      rects: [...document.querySelectorAll('[data-pdf-page="3"] .pdf-text-selection')].map(el => el.getBoundingClientRect().toJSON()),
+    }));
+    assert.equal(held.native, 'rgba(0, 0, 0, 0)', 'native ::selection stays transparent while dragging');
+    assert.equal(held.count, 2, 'live drag renders flat merged line overlays instead of uneven per-span boxes');
+    assert.equal(held.actions, 0, 'floating toolbar stays hidden until pointer release');
+    await page.mouse.up();
+    await toolbar.waitFor();
+    const released = await page.evaluate(() => [...document.querySelectorAll('[data-pdf-page="3"] .pdf-text-selection')].map(el => el.getBoundingClientRect().toJSON()));
+    assert.equal(released.length, 2);
+    for (let i = 0; i < 2; i++) {
+      for (const edge of ['left', 'top', 'width', 'height']) {
+        assert.ok(Math.abs(held.rects[i][edge] - released[i][edge]) <= 0.5, `live drag ${edge} matches released overlay`);
+      }
+    }
+    assert.equal(await copy(), '剩余价值\n劳动');
+    await cancel();
   });
   await t.test('normalized overlays survive zoom; narrow and light/dark popovers stay inside the reading pane', async () => {
     if (await page.locator('.toast button').count()) await page.locator('.toast button').click();

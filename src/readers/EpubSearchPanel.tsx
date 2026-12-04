@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
+import { Search } from 'lucide-react';
 import ePub from 'epubjs';
 import type Section from 'epubjs/types/section';
 import type { FlatNavItem } from '../readerContext';
@@ -77,11 +78,11 @@ export function EpubSearchPanel({ open, motionRef, data, toc, onNavigate, onClos
       void jump(status.results[stepMatchIndex(status.results.length, index, event.shiftKey ? -1 : 1)]);
     }
   }}>
-    <div className="epub-search-head"><strong>全书搜索</strong><button aria-label="关闭 EPUB 搜索" title="关闭（Esc）" onClick={onClose}>×</button></div>
-    <div className="epub-search-query"><input autoFocus type="text" aria-label="EPUB 搜索文本" maxLength={200} placeholder="查找整本书" value={query} onChange={event => setQuery(event.target.value)}/><button className={caseSensitive ? 'selected' : ''} aria-label="EPUB 搜索区分大小写" aria-pressed={caseSensitive} title="区分大小写" onClick={() => setCaseSensitive(value => !value)}>Aa</button></div>
+    <div className="epub-search-head"><strong>全书搜索</strong><button type="button" aria-label="关闭 EPUB 搜索" title="关闭（Esc）" onClick={onClose}>×</button></div>
+    <div className="epub-search-query"><div className="search epub-search-field"><Search size={15} aria-hidden="true"/><input autoFocus type="text" aria-label="EPUB 搜索文本" maxLength={200} placeholder="查找整本书" value={query} onChange={event => setQuery(event.target.value)}/></div><button type="button" className={caseSensitive ? 'selected' : ''} aria-label="EPUB 搜索区分大小写" aria-pressed={caseSensitive} title="区分大小写" onClick={() => setCaseSensitive(value => !value)}>Aa</button></div>
     <p className="epub-search-status" role="status">{!needle ? '输入关键词，可按 Enter 跳到下一项' : current?.error || (!current || current.busy ? `正在搜索${status?.total ? ` ${status.processed}/${status.total} 章` : '…'}` : status?.results.length ? `${status.results.length} 项结果` : '没有找到匹配内容')}</p>
     {!!status?.errors && <p className="epub-search-warning">{status.errors} 个章节无法读取，其他章节仍可搜索。</p>}
     {status?.truncated && <p className="epub-search-warning">最多显示 {EPUB_SEARCH_LIMIT} 项，请缩小关键词范围。</p>}
-    <div className="epub-search-results">{status?.results.map(result => <button key={result.cfi} className={activeCfi === result.cfi ? 'current' : ''} disabled={jumping} onClick={() => void jump(result)}><small>{toc.find(item => item.href.split('#')[0] === result.href)?.label || `第 ${result.sectionIndex + 1} 章`}</small><span>{result.excerpt}</span></button>)}</div>
+    <div className="epub-search-results">{status?.results.map(result => <button type="button" key={result.cfi} className={activeCfi === result.cfi ? 'current' : ''} disabled={jumping} onClick={() => void jump(result)}><small>{toc.find(item => item.href.split('#')[0] === result.href)?.label || `第 ${result.sectionIndex + 1} 章`}</small><span>{result.excerpt}</span></button>)}</div>
   </aside>;
 }

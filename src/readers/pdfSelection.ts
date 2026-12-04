@@ -299,3 +299,66 @@ export function capturePdfTextSelection(root: HTMLElement, identity: { pdfId: st
   }
   return pages.length ? { ...identity, id: crypto.randomUUID(), pages, quote: pages.map(item => item.quote).join('\n\n') } : null;
 }
+export function capturePdfSelectionPreview(root: HTMLElement, selection = window.getSelection(), reusableRange?: Range): Map<number, PdfRect[]> {
+  if (!selection?.rangeCount || selection.isCollapsed) return new Map();
+  const range = selection.getRangeAt(0);
+  if (!root.contains(range.startContainer) || !root.contains(range.endContainer)) return new Map();
+  const part = reusableRange || root.ownerDocument.createRange();
+  const pages = new Map<number, PdfRect[]>();
+  try {
+    for (const layer of root.querySelectorAll<HTMLElement>('.textLayer')) {
+      if (!range.intersectsNode(layer)) continue;
+      const holder = layer.closest<HTMLElement>('.canvas-holder'), slot = layer.closest<HTMLElement>('[data-pdf-page]');
+      if (!holder || !slot) continue;
+      const bounds = holder.getBoundingClientRect();
+      if (!(bounds.width > 0 && bounds.height > 0)) continue;
+      const baseRotation = Number(layer.dataset.mainRotation || 0);
+      const rects: DirectedRect[] = [];
+      const walker = layer.ownerDocument.createTreeWalker(layer, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const node = walker.currentNode as Text;
+        if (!range.intersectsNode(node)) {
+          if (typeof range.comparePoint === 'function' && range.comparePoint(node, 0) > 0) break;
+          continue;
+        }
+        const element = node.parentElement;
+        if (!node.data || !element || element.closest('[role="img"], .endOfContent')) continue;
+        const from = range.startContainer === node ? range.startOffset : 0;
+        const to = range.endContainer === node ? range.endOffset : node.length;
+        if (from >= to) continue;
+        const css = getComputedStyle(element);
+        if (css.display === 'none' || css.visibility === 'hidden') continue;
+        const matrix = css.transform === 'none' ? null : new DOMMatrixReadOnly(css.transform);
+        const angle = baseRotation + (matrix ? Math.atan2(matrix.b, matrix.a) * 180 / Math.PI : 0);
+        part.setStart(node, from); part.setEnd(node, to);
+        for (const rect of part.getClientRects()) {
+          rects.push({ x: (rect.left - bounds.left) / bounds.width, y: (rect.top - bounds.top) / bounds.height, w: rect.width / bounds.width, h: rect.height / bounds.height, angle });
+        }
+      }
+      const cleaned = cleanPdfRects(rects, bounds.width, bounds.height);
+      if (cleaned.length) pages.set(Number(slot.dataset.pdfPage), cleaned);
+    }
+    return pages;
+  } finally {
+    try { part.setStart(root, 0); part.collapse(true); } catch {}
+  }
+}
+function pdfRectListsEqual(a: readonly PdfRect[], b: readonly PdfRect[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    if (Math.abs(a[i].x - b[i].x) > 1e-5 || Math.abs(a[i].y - b[i].y) > 1e-5 || Math.abs(a[i].w - b[i].w) > 1e-5 || Math.abs(a[i].h - b[i].h) > 1e-5) return false;
+  }
+  return true;
+}
+export function mergePdfPreviewPages(previous: ReadonlyMap<number, readonly PdfRect[]>, next: ReadonlyMap<number, readonly PdfRect[]>): ReadonlyMap<number, readonly PdfRect[]> {
+  if (previous.size === 0 && next.size === 0) return previous;
+  let changed = previous.size !== next.size;
+  const merged = new Map<number, readonly PdfRect[]>();
+  for (const [page, rects] of next) {
+    const prev = previous.get(page);
+    if (prev && pdfRectListsEqual(prev, rects)) merged.set(page, prev);
+    else { changed = true; merged.set(page, rects); }
+  }
+  return changed ? merged : previous;
+}

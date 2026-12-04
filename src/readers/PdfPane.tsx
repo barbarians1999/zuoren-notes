@@ -11,7 +11,7 @@ import 'pdfjs-dist/web/pdf_viewer.css';
 import { findPdfPageMatches, pdfPageText, type PdfSearchMatch } from '../pdfSearch';
 import { stepMatchIndex } from '../findReplace';
 import { domRangeForMatch, findDomMatch } from '../editor/domFind';
-import { cleanPdfRects, pdfRangeRects, visiblePdfHighlightRects, type PdfSelectedPage } from './pdfSelection';
+import { cleanPdfRects, pdfRangeRects, visiblePdfHighlightRects } from './pdfSelection';
 import type { PdfTextActionHandler } from './pdfTextAction';
 import { usePdfSelection } from './usePdfSelection';
 import { PdfPopover } from './PdfPopover';
@@ -613,10 +613,14 @@ export function PdfPane({ dark, pdf, page, setPage, scale, setScale, fullscreen,
     return map;
   }, [pdf?.meta.annotations]);
   const textSelectionByPage = useMemo(() => {
-    const map = new Map<number, PdfSelectedPage>();
-    for (const part of textSelection.draft?.pages || []) map.set(part.page, part);
-    return map;
-  }, [textSelection.draft]);
+    if (textSelection.draft) {
+      const map = new Map<number, readonly PdfRect[]>();
+      for (const part of textSelection.draft.pages) map.set(part.page, part.rects);
+      return map;
+    }
+    return textSelection.preview || null;
+  }, [textSelection.draft, textSelection.preview]);
+  const hasTextSelection = !!textSelection.draft || !!textSelection.preview?.size;
   const currentSearchSpec = useMemo<PdfSearchSpec | null>(
     () => currentSearch ? { query: searchText.trim(), occurrence: currentSearch.occurrence, caseSensitive: searchCase } : null,
     [currentSearch?.page, currentSearch?.occurrence, searchText, searchCase],
@@ -706,7 +710,7 @@ export function PdfPane({ dark, pdf, page, setPage, scale, setScale, fullscreen,
     <span className="dock-sep" aria-hidden="true"/>
     <div className="toolbar-group zoom-control"><button className="icon-button" title="缩小" aria-label="缩小" onClick={() => requestScale((zoomAnchor.current?.scale ?? scale) - .15)}><ZoomOut size={17}/></button><span>{Math.round(scale * 100)}%</span><button className="icon-button" title="放大" aria-label="放大" onClick={() => requestScale((zoomAnchor.current?.scale ?? scale) + .15)}><ZoomIn size={17}/></button></div>
   </div> : null;
-  return <section className={'pane pdf-pane' + (textSelection.draft ? ' pdf-text-selected' : '')} ref={pane} tabIndex={-1} onFocusCapture={onActivate} onPointerDownCapture={event => { onActivate(); if (!(event.target instanceof Element) || !event.target.closest('button, input, textarea')) pane.current?.focus({ preventScroll: true }); }} onKeyDown={event => {
+  return <section className={'pane pdf-pane' + (hasTextSelection ? ' pdf-text-selected' : '')} ref={pane} tabIndex={-1} onFocusCapture={onActivate} onPointerDownCapture={event => { onActivate(); if (!(event.target instanceof Element) || !event.target.closest('button, input, textarea')) pane.current?.focus({ preventScroll: true }); }} onKeyDown={event => {
     if (event.defaultPrevented || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
     if (event.target instanceof Element && event.target.closest('[aria-modal="true"]')) return;
     if (event.target instanceof HTMLElement && (event.target.isContentEditable || event.target.closest('input, textarea, select'))) return;
@@ -729,7 +733,7 @@ export function PdfPane({ dark, pdf, page, setPage, scale, setScale, fullscreen,
     if (event.key === 'End' && pages) { event.preventDefault(); jump(pages); }
   }}>
     {headerTarget ? createPortal(headerToolbar, headerTarget) : headerToolbar}
-    {searchMotion.present && <div ref={searchMotion.ref as React.RefObject<HTMLDivElement | null>} className="pdf-find-bar" role="search" aria-label="查找当前 PDF" aria-hidden={!searchOpen}><Search size={15}/><input ref={searchInput} aria-label="PDF 查找文本" placeholder="在这份 PDF 中查找" value={searchText} onChange={event => setSearchText(event.target.value)} onKeyDown={event => { if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return; if (event.key === 'Escape') { setSearchOpen(false); setSearchText(''); pane.current?.focus(); } else if (event.key === 'Enter' && searchMatches.length) setSearchIndex(index => stepMatchIndex(searchMatches.length, index, event.shiftKey ? -1 : 1)); }}/><span className="pdf-find-progress" aria-live="polite">{searching ? `已检索 ${searchStatus.processed}/${searchStatus.totalPages} 页` : searchStatus.errors ? `${searchStatus.errors} 页无法提取文字` : ''}</span><span className="find-count" aria-live="polite">{searching ? `${searchStatus.totalMatches} 项` : searchStatus.totalMatches ? (searchStatus.truncated ? `${searchIndex + 1} / 5000 · 共 ${searchStatus.totalMatches}` : `${searchIndex + 1} / ${searchStatus.totalMatches}`) : '0 / 0'}</span><button className={searchCase ? 'selected' : ''} aria-label="PDF 搜索区分大小写" aria-pressed={searchCase} title="区分大小写" onClick={() => setSearchCase(value => !value)}>Aa</button><button aria-label="上一个 PDF 匹配" disabled={!searchMatches.length} onClick={() => setSearchIndex(index => stepMatchIndex(searchMatches.length, index, -1))}>↑</button><button aria-label="下一个 PDF 匹配" disabled={!searchMatches.length} onClick={() => setSearchIndex(index => stepMatchIndex(searchMatches.length, index, 1))}>↓</button><button aria-label="关闭 PDF 查找" title="关闭（Esc）" onClick={() => { setSearchOpen(false); setSearchText(''); pane.current?.focus(); }}>×</button></div>}
+    {searchMotion.present && <div ref={searchMotion.ref as React.RefObject<HTMLDivElement | null>} className="pdf-find-bar" role="search" aria-label="查找当前 PDF" aria-hidden={!searchOpen}><div className="search find-search"><Search size={16} aria-hidden="true"/><input ref={searchInput} aria-label="PDF 查找文本" placeholder="在这份 PDF 中查找" value={searchText} onChange={event => setSearchText(event.target.value)} onKeyDown={event => { if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return; if (event.key === 'Escape') { setSearchOpen(false); setSearchText(''); pane.current?.focus(); } else if (event.key === 'Enter' && searchMatches.length) setSearchIndex(index => stepMatchIndex(searchMatches.length, index, event.shiftKey ? -1 : 1)); }}/></div><span className="pdf-find-progress" aria-live="polite">{searching ? `已检索 ${searchStatus.processed}/${searchStatus.totalPages} 页` : searchStatus.errors ? `${searchStatus.errors} 页无法提取文字` : ''}</span><span className="find-count" aria-live="polite">{searching ? `${searchStatus.totalMatches} 项` : searchStatus.totalMatches ? (searchStatus.truncated ? `${searchIndex + 1} / 5000 · 共 ${searchStatus.totalMatches}` : `${searchIndex + 1} / ${searchStatus.totalMatches}`) : '0 / 0'}</span><button type="button" className={searchCase ? 'selected' : ''} aria-label="PDF 搜索区分大小写" aria-pressed={searchCase} title="区分大小写" onClick={() => setSearchCase(value => !value)}>Aa</button><button type="button" aria-label="上一个 PDF 匹配" disabled={!searchMatches.length} onClick={() => setSearchIndex(index => stepMatchIndex(searchMatches.length, index, -1))}>↑</button><button type="button" aria-label="下一个 PDF 匹配" disabled={!searchMatches.length} onClick={() => setSearchIndex(index => stepMatchIndex(searchMatches.length, index, 1))}>↓</button><button type="button" aria-label="关闭 PDF 查找" title="关闭（Esc）" onClick={() => { setSearchOpen(false); setSearchText(''); pane.current?.focus(); }}>×</button></div>}
 
     <div className="pdf-reader-body">
       <div className="pdf-viewport-stage">
@@ -764,7 +768,7 @@ export function PdfPane({ dark, pdf, page, setPage, scale, setScale, fullscreen,
               onMessage={onMessage}
               tool={tool}
               onOcrChange={setOcrPageActive}
-              textSelection={textSelectionByPage.get(pageNumber) || null}
+              textSelection={textSelectionByPage?.get(pageNumber) || null}
               search={currentSearch?.page === pageNumber ? currentSearchSpec : null}
             />;
           })}
@@ -814,7 +818,7 @@ const PdfPageSlot = memo(function PdfPageSlot({ document, number, initialVisible
   pageAnnotations: PdfAnnotation[]; onMeta: (change: (current: PdfMeta) => PdfMeta) => Promise<boolean>;
   onShowAnnotation: (id: string) => void; deleting: boolean; captureExcerpt: () => PdfExcerptContext | null;
   targetActive: boolean; onMessage: (message: string) => void; tool: PdfTool;
-  onOcrChange: (page: number, active: boolean) => void; textSelection: PdfSelectedPage | null; search: PdfSearchSpec | null;
+  onOcrChange: (page: number, active: boolean) => void; textSelection: readonly PdfRect[] | null; search: PdfSearchSpec | null;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(initialVisible);
@@ -855,7 +859,7 @@ const PdfPage = memo(function PdfPage({ dark, pdfPath, pdfData, pdfId, page, sca
   onMeta: (change: (current: PdfMeta) => PdfMeta) => Promise<boolean>; onShowAnnotation: (id: string) => void;
   deleting: boolean; captureExcerpt: () => PdfExcerptContext | null; targetActive: boolean;
   onMessage: (message: string) => void; onOcrChange: (page: number, active: boolean) => void;
-  textSelection: PdfSelectedPage | null; search: PdfSearchSpec | null;
+  textSelection: readonly PdfRect[] | null; search: PdfSearchSpec | null;
 }) {
   const reducedMotion = useContext(ReducedMotionContext);
   const reducedMotionRef = useRef(reducedMotion); reducedMotionRef.current = reducedMotion;
@@ -1168,7 +1172,7 @@ const PdfPage = memo(function PdfPage({ dark, pdfPath, pdfData, pdfId, page, sca
   const savedHighlightRects = useMemo(
     () => visiblePdfHighlightRects(
       pageAnnotations.filter(item => item.type === 'highlight').flatMap(item => item.anchor.rects.map(rect => ({ ...rect, angle: item.anchor.rotation }))),
-      textSelection?.rects || [],
+      textSelection || [],
       pageWidth,
       pageHeight,
     ),
@@ -1304,7 +1308,7 @@ const PdfPage = memo(function PdfPage({ dark, pdfPath, pdfData, pdfId, page, sca
           const style = { left: `${rect.x * 100}%`, top: `${rect.y * 100}%`, width: `${rect.w * 100}%`, height: `${rect.h * 100}%` };
           return index === 0 ? <button disabled={deleting} type="button" aria-label="查看 PDF 标记" data-annotation-id={annotation.id} title={annotation.text || annotation.comment || annotation.anchor.quote || '标记'} className={className} style={style} key={`${annotation.id}-${index}`} onClick={() => onShowAnnotation(annotation.id)}><span className="sr-only">查看标记</span></button> : <span aria-hidden="true" data-annotation-id={annotation.id} className={className} style={style} key={`${annotation.id}-${index}`}/>;
         }))}
-        {textSelection?.rects.map((rect, index) => <span aria-hidden="true" className="pdf-text-selection" key={index} style={{ left: `${rect.x * 100}%`, top: `${rect.y * 100}%`, width: `${rect.w * 100}%`, height: `${rect.h * 100}%` }}/>) }
+        {textSelection?.map((rect, index) => <span aria-hidden="true" className="pdf-text-selection" key={index} style={{ left: `${rect.x * 100}%`, top: `${rect.y * 100}%`, width: `${rect.w * 100}%`, height: `${rect.h * 100}%` }}/>) }
         {selection?.map((rect, index) => <div className="selection-box" key={index} style={{ left: `${rect.x * 100}%`, top: `${rect.y * 100}%`, width: `${rect.w * 100}%`, height: `${rect.h * 100}%` }}/>) }
       </div>{loading && <div className="loading">正在载入页面…</div>}
     </div>

@@ -1,10 +1,11 @@
 const { test, before } = require('node:test');
 const assert = require('node:assert/strict');
-let clean, visible, closestSpan, caretMatches, caretCoversPoint, endpointDirections, pointsAfterScroll, pagesBetween, cachedPosition, createCache, layerState, layerChanged;
+let clean, visible, closestSpan, caretMatches, caretCoversPoint, endpointDirections, pointsAfterScroll, pagesBetween, cachedPosition, createCache, layerState, layerChanged, capturePreview, mergePreview;
 before(async () => { ({ cleanPdfRects: clean, visiblePdfHighlightRects: visible, closestPdfTextSpan: closestSpan, pdfCaretMatchesNearestSpan: caretMatches,
   pdfCaretCoversPoint: caretCoversPoint, pdfSelectionEndpointDirections: endpointDirections, pdfSelectionPointsAfterScroll: pointsAfterScroll,
   pdfPageNumbersBetween: pagesBetween, pdfTextPositionFromEndpointCache: cachedPosition, createPdfTextEndpointCache: createCache,
-  pdfTextEndpointLayerState: layerState, pdfTextEndpointLayerChanged: layerChanged } = await import('../src/readers/pdfSelection.ts')); });
+  pdfTextEndpointLayerState: layerState, pdfTextEndpointLayerChanged: layerChanged,
+  capturePdfSelectionPreview: capturePreview, mergePdfPreviewPages: mergePreview } = await import('../src/readers/pdfSelection.ts')); });
 test('live drag keeps its original text anchor fixed as the PDF scroller moves', () => {
   assert.deepEqual(pointsAfterScroll({ x: 100, y: 200 }, { x: 150, y: 300 }, { x: 8, y: 20 }, { x: 23, y: 55 }), {
     anchor: { x: 85, y: 165 }, focus: { x: 150, y: 300 },
@@ -211,4 +212,97 @@ test('binary search locates the first visible PDF page in O(log N) layout probes
   assert.equal(findVisiblePdfPageIndex(bottoms.length, readBottom, 225000), 250);
   assert.ok(probes <= 12, `expected logarithmic layout probes, got ${probes}`);
   assert.equal(findVisiblePdfPageIndex(bottoms.length, readBottom, 999999), -1);
+});
+
+test('capturePdfSelectionPreview merges uneven same-line spans and reuses one Range without allocations', () => {
+  const previous = { NodeFilter: global.NodeFilter, getComputedStyle: global.getComputedStyle };
+  const makeTextNode = (text, span, rect) => {
+    const node = { data: text, length: text.length, parentElement: span };
+    span._rect = rect;
+    return node;
+  };
+  const holder = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 200 }) };
+  const slot = { dataset: { pdfPage: '2' } };
+  const layer = {
+    dataset: { mainRotation: '0' },
+    closest: selector => selector === '.canvas-holder' ? holder : selector === '[data-pdf-page]' ? slot : null,
+  };
+  const makeSpan = () => ({ closest: () => null });
+  const spans = Array.from({ length: 5 }, makeSpan);
+  const nodes = [
+    makeTextNode('剩', spans[0], { left: 40, top: 20, width: 20, height: 18 }),
+    makeTextNode('余', spans[1], { left: 60, top: 18, width: 20, height: 22 }),
+    makeTextNode('价', spans[2], { left: 80, top: 20, width: 20, height: 18 }),
+    makeTextNode('劳', spans[3], { left: 40, top: 60, width: 20, height: 18 }),
+    makeTextNode('动', spans[4], { left: 60, top: 58, width: 20, height: 22 }),
+  ];
+  let createdRanges = 0;
+  const document = {
+    createRange: () => { createdRanges += 1; return {}; },
+    createTreeWalker: () => {
+      let index = -1;
+      return {
+        currentNode: null,
+        nextNode() {
+          index += 1;
+          if (index >= nodes.length) return false;
+          this.currentNode = nodes[index];
+          return true;
+        },
+      };
+    },
+  };
+  layer.ownerDocument = document;
+  const root = {
+    ownerDocument: document,
+    contains: value => value === nodes[0] || value === nodes[4],
+    querySelectorAll: selector => selector === '.textLayer' ? [layer] : [],
+  };
+  let collapsedTo = null;
+  const reusableRange = {
+    _node: null,
+    setStart(node, offset) { this._node = node; collapsedTo = { node, offset, collapsed: false }; },
+    setEnd() {},
+    collapse(value) { if (collapsedTo) collapsedTo.collapsed = value; },
+    getClientRects() { return this._node ? [this._node.parentElement._rect] : []; },
+  };
+  const selection = {
+    rangeCount: 1,
+    isCollapsed: false,
+    getRangeAt: () => ({
+      startContainer: nodes[0], startOffset: 0,
+      endContainer: nodes[4], endOffset: 1,
+      intersectsNode: target => target === layer || nodes.includes(target),
+      comparePoint: () => 0,
+    }),
+  };
+  try {
+    global.NodeFilter = { SHOW_TEXT: 4 };
+    global.getComputedStyle = () => ({ display: 'inline', visibility: 'visible', transform: 'none' });
+    const preview = capturePreview(root, selection, reusableRange);
+    assert.equal(createdRanges, 0, 'preview extraction reuses the caller-provided Range');
+    assert.deepEqual(collapsedTo, { node: root, offset: 0, collapsed: true }, 'reusable Range collapses onto root after use');
+    const rects = preview.get(2);
+    assert.equal(rects.length, 2, 'uneven spans on each line merge into one flat rect per line');
+    assert.ok(Math.abs(rects[0].x - 40 / 400) < 1e-9 && Math.abs(rects[0].y - 18 / 200) < 1e-9);
+    assert.ok(Math.abs(rects[0].w - 60 / 400) < 1e-9 && Math.abs(rects[0].h - 22 / 200) < 1e-9);
+    assert.ok(Math.abs(rects[1].x - 40 / 400) < 1e-9 && Math.abs(rects[1].y - 58 / 200) < 1e-9);
+    assert.ok(Math.abs(rects[1].w - 40 / 400) < 1e-9 && Math.abs(rects[1].h - 22 / 200) < 1e-9);
+  } finally {
+    global.NodeFilter = previous.NodeFilter;
+    global.getComputedStyle = previous.getComputedStyle;
+  }
+});
+
+test('mergePdfPreviewPages preserves map and unchanged page array references', () => {
+  const page1 = [{ x: .1, y: .1, w: .5, h: .04 }];
+  const page2 = [{ x: .1, y: .2, w: .4, h: .04 }];
+  const previous = new Map([[1, page1], [2, page2]]);
+  const identical = new Map([[1, [{ x: .1, y: .1, w: .5, h: .04 }]], [2, [{ x: .1, y: .2, w: .4, h: .04 }]]]);
+  assert.equal(mergePreview(previous, identical), previous);
+  const nextPage2 = [{ x: .1, y: .2, w: .45, h: .04 }];
+  const updated = mergePreview(previous, new Map([[1, [{ x: .1, y: .1, w: .5, h: .04 }]], [2, nextPage2]]));
+  assert.notEqual(updated, previous);
+  assert.equal(updated.get(1), page1);
+  assert.equal(updated.get(2), nextPage2);
 });

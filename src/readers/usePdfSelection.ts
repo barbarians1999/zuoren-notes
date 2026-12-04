@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { ActivePdf } from '../readerContext';
-import { capturePdfTextSelection, createPdfTextEndpointCache, isPdfTextEndpointCacheValid, pdfPageNumbersBetween, pdfSelectionEndpointDirections, pdfSelectionPointsAfterScroll, pdfTextEndpointLayerChanged, pdfTextEndpointLayerState, pdfTextPositionFromEndpointCache, selectedPdfPages, setPdfSelectionFromPoints, type PdfTextEndpointCache, type PdfTextEndpointLayerState, type PdfTextSelection } from './pdfSelection';
+import type { PdfRect } from '../types';
+import { capturePdfSelectionPreview, capturePdfTextSelection, createPdfTextEndpointCache, isPdfTextEndpointCacheValid, mergePdfPreviewPages, pdfPageNumbersBetween, pdfSelectionEndpointDirections, pdfSelectionPointsAfterScroll, pdfTextEndpointLayerChanged, pdfTextEndpointLayerState, pdfTextPositionFromEndpointCache, selectedPdfPages, setPdfSelectionFromPoints, type PdfTextEndpointCache, type PdfTextEndpointLayerState, type PdfTextSelection } from './pdfSelection';
 import type { PdfTextAction, PdfTextActionHandler, PdfTextActionResult } from './pdfTextAction';
 
 export function usePdfSelection({ pdf, root, tool, onTextAction, onMessage, onClickPoint, onStart }: {
@@ -9,29 +10,52 @@ export function usePdfSelection({ pdf, root, tool, onTextAction, onMessage, onCl
   onClickPoint: (x: number, y: number, element: Element) => void; onStart: () => void;
 }) {
   const [draft, setDraft] = useState<PdfTextSelection | null>(null), draftRef = useRef(draft);
+  const [preview, setPreview] = useState<{ documentKey: object; pages: ReadonlyMap<number, readonly PdfRect[]> } | null>(null);
   const [pins, setPins] = useState<number[]>([]);
   const [busy, setBusy] = useState(false), lock = useRef(false);
   const [result, setResult] = useState<PdfTextActionResult | null>(null);
   const drag = useRef<{ x: number; y: number; focusX: number; focusY: number; scrollX: number; scrollY: number; pointerId: number; key: object; page: number; pageSlot: HTMLElement | null; anchorCacheReady: boolean; anchorCache: PdfTextEndpointCache | null; anchorProbe: PdfTextEndpointLayerState } | null>(null);
+  const previewRange = useRef<Range | null>(null);
   const generation = useRef(0);
   const latest = useRef({ pdf, tool, onTextAction, onMessage, onClickPoint, onStart });
   latest.current = { pdf, tool, onTextAction, onMessage, onClickPoint, onStart };
-  const replace = (value: PdfTextSelection | null) => { draftRef.current = value; setDraft(value); setResult(null); };
+  const replace = (value: PdfTextSelection | null) => { draftRef.current = value; setDraft(value); setResult(null); setPreview(old => old ? null : old); };
   const clear = () => {
     generation.current += 1;
     replace(null); drag.current = null; setPins([]);
+    if (previewRange.current && root.current) {
+      try { previewRange.current.setStart(root.current, 0); previewRange.current.collapse(true); } catch {}
+    }
     const selected = window.getSelection();
     if (selected?.anchorNode && root.current?.contains(selected.anchorNode)) selected.removeAllRanges();
   };
   useEffect(() => { clear(); }, [pdf?.data]);
   useEffect(() => { if (tool !== 'select' && tool !== 'highlight') clear(); }, [tool]);
   useEffect(() => {
-    let frame = 0;
+    let frame = 0, previewFrame = 0;
     const pin = () => {
       const start = drag.current, element = root.current;
       if (!start || !element || latest.current.pdf?.data !== start.key) return;
       const pages = [...new Set([start.page, ...selectedPdfPages(element)])];
       setPins(old => { const next = [...new Set([...old, ...pages])]; return next.length === old.length ? old : next; });
+    };
+    const syncPreview = () => {
+      const current = latest.current, host = root.current;
+      if (!host || !current.pdf || draftRef.current || (current.tool !== 'select' && current.tool !== 'highlight')) {
+        setPreview(old => old ? null : old);
+        return;
+      }
+      if (!previewRange.current || previewRange.current.startContainer.ownerDocument !== host.ownerDocument) previewRange.current = host.ownerDocument.createRange();
+      const next = capturePdfSelectionPreview(host, undefined, previewRange.current);
+      const key = current.pdf.data;
+      setPreview(old => {
+        if (!next.size) return old ? null : old;
+        if (old && old.documentKey === key) {
+          const merged = mergePdfPreviewPages(old.pages, next);
+          return merged === old.pages ? old : { documentKey: key, pages: merged };
+        }
+        return { documentKey: key, pages: next };
+      });
     };
     const updateDragSelection = (start: NonNullable<typeof drag.current>, released = false) => {
       const current = latest.current, host = root.current;
@@ -62,6 +86,7 @@ export function usePdfSelection({ pdf, root, tool, onTextAction, onMessage, onCl
         const refreshed = start.anchorCache && pdfTextPositionFromEndpointCache(host, start.anchorCache, toward);
         setPdfSelectionFromPoints(host, points.anchor, points.focus, undefined, refreshed);
       } else setPdfSelectionFromPoints(host, points.anchor, points.focus, undefined, cachedAnchor);
+      syncPreview();
     };
     const scheduleDragSelection = () => {
       if (frame) return;
@@ -75,7 +100,7 @@ export function usePdfSelection({ pdf, root, tool, onTextAction, onMessage, onCl
       if (element.closest('input, textarea')) { clear(); return; }
       const holder = element.closest('.canvas-holder');
       if (!holder || event.button !== 0 || !event.isPrimary || (current.tool !== 'select' && current.tool !== 'highlight')) return;
-      cancelAnimationFrame(frame); frame = 0;
+      cancelAnimationFrame(frame); frame = 0; cancelAnimationFrame(previewFrame); previewFrame = 0;
       clear(); current.onStart();
       const pageSlot = holder.closest<HTMLElement>('[data-pdf-page]'), number = Number(pageSlot?.dataset.pdfPage);
       const scroller = host.querySelector<HTMLElement>('.pdf-canvas-wrap');
@@ -101,7 +126,7 @@ export function usePdfSelection({ pdf, root, tool, onTextAction, onMessage, onCl
       const start = drag.current; if (!start || event.pointerId !== start.pointerId) return;
       const token = generation.current;
       start.focusX = event.clientX; start.focusY = event.clientY;
-      cancelAnimationFrame(frame); frame = 0;
+      cancelAnimationFrame(frame); frame = 0; cancelAnimationFrame(previewFrame); previewFrame = 0;
       updateDragSelection(start);
       const finish = { x: start.focusX, y: start.focusY };
       drag.current = null;
@@ -134,7 +159,7 @@ export function usePdfSelection({ pdf, root, tool, onTextAction, onMessage, onCl
     };
     const cancel = (event: PointerEvent) => {
       if (!drag.current || event.pointerId !== drag.current.pointerId) return;
-      cancelAnimationFrame(frame); frame = 0; clear();
+      cancelAnimationFrame(frame); frame = 0; cancelAnimationFrame(previewFrame); previewFrame = 0; clear();
     };
     const keyUp = (event: KeyboardEvent) => {
       if (!root.current?.contains(event.target as Node) || !event.shiftKey || !['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
@@ -152,16 +177,23 @@ export function usePdfSelection({ pdf, root, tool, onTextAction, onMessage, onCl
       if (!current || latest.current.pdf?.data !== current.documentKey || !belongsToReader || editingText) return;
       if (event.clipboardData) { event.clipboardData.setData('text/plain', current.quote); event.preventDefault(); }
     };
+    const onSelectionChange = () => {
+      pin();
+      if (!draftRef.current && !frame && !previewFrame) {
+        previewFrame = requestAnimationFrame(() => { previewFrame = 0; syncPreview(); });
+      }
+    };
     window.addEventListener('pointerdown', down, true); window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up); window.addEventListener('pointercancel', cancel);
     window.addEventListener('scroll', scroll, true); window.addEventListener('keyup', keyUp);
-    window.addEventListener('copy', copy); window.document.addEventListener('selectionchange', pin);
+    window.addEventListener('copy', copy); window.document.addEventListener('selectionchange', onSelectionChange);
     return () => {
       generation.current += 1;
-      cancelAnimationFrame(frame); window.removeEventListener('pointerdown', down, true); window.removeEventListener('pointermove', move);
+      cancelAnimationFrame(frame); cancelAnimationFrame(previewFrame); previewRange.current = null;
+      window.removeEventListener('pointerdown', down, true); window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', cancel);
       window.removeEventListener('scroll', scroll, true); window.removeEventListener('keyup', keyUp);
-      window.removeEventListener('copy', copy); window.document.removeEventListener('selectionchange', pin);
+      window.removeEventListener('copy', copy); window.document.removeEventListener('selectionchange', onSelectionChange);
     };
   }, []);
   async function act(action: PdfTextAction) {
@@ -182,5 +214,6 @@ export function usePdfSelection({ pdf, root, tool, onTextAction, onMessage, onCl
     try { await navigator.clipboard.writeText(value.quote); return draftRef.current?.id === value.id && latest.current.pdf?.data === value.documentKey; }
     catch (error) { if (draftRef.current?.id === value.id) latest.current.onMessage(`复制失败，请使用 Ctrl+C：${String(error)}`); return false; }
   }
-  return { draft: draft?.documentKey === pdf?.data ? draft : null, pins, busy, result, clear, act, copy };
+  const activeDraft = draft && pdf && draft.documentKey === pdf.data ? draft : null;
+  return { draft: activeDraft, preview: activeDraft ? null : (preview && pdf && preview.documentKey === pdf.data ? preview.pages : null), pins, busy, result, clear, act, copy };
 }
