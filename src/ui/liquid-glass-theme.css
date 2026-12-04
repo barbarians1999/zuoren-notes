@@ -1,0 +1,905 @@
+/* 液态玻璃双主题（liquid-glass-light / liquid-glass-dark）：沉浸通透式书房布局 + WebGL2 光学容器适配 */
+
+.app[data-theme^="liquid-glass"] {
+  --chrome-rail-width: 0px;
+  --chrome-topbar-height: 60px;
+  --app-sidebar-width: 240px;
+  --topbar-cap-w: 228px;
+  --radius: 14px;
+  --control-radius: 12px;
+  --card-radius: 22px;
+  --glass-bg: rgba(248, 250, 255, 0.76);
+  --glass-bg-strong: rgba(255, 255, 255, 0.88);
+  --liquid-glass-bg: rgba(248, 250, 255, 0.68);
+  --liquid-glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.65) 0%, rgba(255, 255, 255, 0.16) 100%);
+  --liquid-glass-blur: blur(16px) saturate(1.4);
+  --glass-border: rgba(255, 255, 255, 0.65);
+  --glass-edge: rgba(20, 28, 46, 0.12);
+  --glass-shadow: 0 8px 24px rgba(18, 28, 48, 0.08), 0 1px 3px rgba(18, 28, 48, 0.05);
+  --mode-pill-active-bg: #ffffff;
+  --mode-pill-active-border: rgba(184, 55, 40, 0.25);
+  --card-bg: rgba(255, 255, 255, 0.94);
+  --card-border: rgba(255, 255, 255, 0.72);
+  --card-shadow: 0 12px 36px rgba(18, 28, 48, 0.07), 0 2px 8px rgba(18, 28, 48, 0.04);
+  --coral-grad: linear-gradient(180deg, #c43f2f 0%, #a53022 100%);
+  --coral-glow: 0 4px 12px rgba(184, 55, 40, 0.28);
+  --pill-hover: rgba(20, 30, 52, 0.065);
+  --rail-icon: #262e3d;
+  --interface-font: "Source Han Sans SC", "Microsoft YaHei UI", "PingFang SC", "Segoe UI", system-ui, sans-serif;
+  --code-font: "Cascadia Code", "Cascadia Mono", "Consolas", ui-monospace, monospace;
+  font-family: var(--interface-font);
+  --desk-backdrop:
+    radial-gradient(62% 58% at 10% 8%, rgba(164, 198, 248, 0.42) 0%, rgba(164, 198, 248, 0) 70%),
+    radial-gradient(54% 52% at 88% 14%, rgba(242, 188, 174, 0.34) 0%, rgba(242, 188, 174, 0) 68%),
+    radial-gradient(60% 55% at 50% 96%, rgba(190, 218, 246, 0.32) 0%, rgba(190, 218, 246, 0) 72%),
+    linear-gradient(160deg, #edf2fa 0%, #e4ebf6 52%, #e9eef7 100%);
+  background: var(--desk-backdrop);
+  position: relative;
+}
+
+.app[data-theme="liquid-glass-dark"] {
+  --glass-bg: rgba(24, 29, 42, 0.76);
+  --glass-bg-strong: rgba(28, 34, 48, 0.88);
+  --liquid-glass-bg: rgba(26, 32, 46, 0.64);
+  --liquid-glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.02) 100%);
+  --liquid-glass-blur: blur(18px) saturate(1.45);
+  --glass-border: rgba(255, 255, 255, 0.16);
+  --glass-edge: rgba(255, 255, 255, 0.12);
+  --glass-shadow: 0 10px 28px rgba(0, 0, 0, 0.42), 0 2px 6px rgba(0, 0, 0, 0.24);
+  --mode-pill-active-bg: #2a3142;
+  --mode-pill-active-border: rgba(240, 124, 103, 0.34);
+  --card-bg: rgba(20, 23, 31, 0.94);
+  --card-border: rgba(255, 255, 255, 0.11);
+  --card-shadow: 0 16px 42px rgba(0, 0, 0, 0.46), 0 3px 10px rgba(0, 0, 0, 0.28);
+  --coral-grad: linear-gradient(180deg, #d85a46 0%, #b84130 100%);
+  --coral-glow: 0 4px 14px rgba(201, 76, 58, 0.36);
+  --pill-hover: rgba(255, 255, 255, 0.09);
+  --rail-icon: #d5dce8;
+  --desk-backdrop:
+    radial-gradient(60% 56% at 12% 10%, rgba(56, 98, 178, 0.28) 0%, rgba(56, 98, 178, 0) 70%),
+    radial-gradient(50% 48% at 88% 12%, rgba(168, 72, 62, 0.20) 0%, rgba(168, 72, 62, 0) 68%),
+    radial-gradient(58% 52% at 52% 96%, rgba(44, 82, 146, 0.22) 0%, rgba(44, 82, 146, 0) 72%),
+    linear-gradient(160deg, #0b0e15 0%, #0e131e 52%, #0c1018 100%);
+}
+
+.app[data-session-ready="true"][data-theme^="liquid-glass"] {
+  --button-font: "Zhaoye Buttons", "Source Han Sans SC", "Microsoft YaHei UI", sans-serif;
+  --note-heading-font: "Zhaoye Heading", "Source Han Serif SC", "SimSun", "Songti SC", "STSong", serif;
+}
+
+.app[data-theme^="liquid-glass"] button {
+  font-family: var(--button-font, var(--interface-font));
+}
+
+.app[data-theme^="liquid-glass"] :is(.file-row, .document-tab, .folder-crumbs button) {
+  font-family: var(--interface-font);
+}
+
+.app[data-theme^="liquid-glass"] :is(.cm-md-code-language, .pdf-page-label) {
+  font-family: var(--code-font);
+}
+
+/* ============================================================================
+   1. 沉浸通透式全高空间布局：顶栏真正悬浮于书籍、笔记与侧边栏之上
+   ============================================================================ */
+
+.app[data-theme^="liquid-glass"] .app-shell-right {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: transparent;
+}
+
+.app[data-theme^="liquid-glass"] .topbar {
+  position: absolute;
+  inset: 0 0 auto 0;
+  z-index: 40;
+  height: var(--chrome-topbar-height);
+  min-height: var(--chrome-topbar-height);
+  padding: 12px 16px 6px 16px;
+  gap: 10px;
+  background: transparent;
+  border-bottom: 0;
+  box-shadow: none;
+  pointer-events: none;
+  -webkit-app-region: drag;
+}
+
+.app[data-theme^="liquid-glass"] .topbar :is(
+  .sidebar-toggle,
+  .layout-tabs,
+  .pdf-doc-pill,
+  .pdf-top-actions,
+  .epub-navigation,
+  .note-header-slot,
+  .window-controls
+) {
+  pointer-events: auto;
+  -webkit-app-region: no-drag;
+}
+
+.app[data-theme^="liquid-glass"] .topbar .pdf-doc-pill {
+  -webkit-app-region: drag;
+}
+
+.app[data-theme^="liquid-glass"] .topbar .sidebar-toggle {
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  min-height: 38px;
+  padding: 0;
+  border-radius: 999px;
+  color: var(--rail-icon);
+}
+
+.app[data-theme^="liquid-glass"] .topbar .layout-tabs.lg-layout-tabs {
+  flex: 1;
+  min-width: 0;
+  height: 38px;
+  padding: 3px;
+  gap: 3px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  background: var(--liquid-glass-bg);
+  backdrop-filter: var(--liquid-glass-blur);
+  box-shadow: var(--glass-shadow);
+}
+
+.app[data-theme^="liquid-glass"][data-sidebar="closed"] .topbar .layout-tabs.lg-layout-tabs {
+  flex: none;
+  min-width: 176px;
+}
+
+.app[data-theme^="liquid-glass"] .topbar .layout-tabs.lg-layout-tabs [role="radio"] {
+  flex: 1;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 12.5px;
+  font-weight: 560;
+  color: var(--text-muted);
+}
+
+.app[data-theme^="liquid-glass"] .topbar .layout-tabs.lg-layout-tabs [role="radio"][aria-checked="true"] {
+  color: var(--accent);
+  font-weight: 680;
+}
+
+.app[data-theme^="liquid-glass"] .topbar .window-controls {
+  flex: none;
+  height: 38px;
+  padding: 3px 5px;
+  gap: 2px;
+  border-radius: 999px;
+}
+
+.app[data-theme^="liquid-glass"] .topbar .window-controls button {
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  border-radius: 999px;
+  color: var(--text-muted);
+}
+
+.app[data-theme^="liquid-glass"] .topbar .window-controls button:hover {
+  background: var(--pill-hover);
+  color: var(--text);
+}
+
+.app[data-theme^="liquid-glass"] .topbar .window-controls button.window-close:hover {
+  background: rgba(210, 62, 52, 0.16);
+  color: var(--danger);
+}
+
+.app[data-theme^="liquid-glass"] .pdf-doc-pill {
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 999px;
+  color: var(--text);
+  overflow: visible;
+}
+
+.app[data-theme^="liquid-glass"] .pdf-doc-pill > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app[data-theme^="liquid-glass"] .pdf-top-actions {
+  height: 38px;
+  padding: 3px 5px;
+  border-radius: 999px;
+  gap: 2px;
+}
+
+.app[data-theme^="liquid-glass"] .pdf-top-actions button {
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  border-radius: 999px;
+  color: var(--text-muted);
+}
+
+.app[data-theme^="liquid-glass"] .pdf-top-actions button:hover {
+  background: var(--pill-hover);
+  color: var(--text);
+}
+
+.app[data-theme^="liquid-glass"] .pdf-top-actions button[aria-expanded="true"],
+.app[data-theme^="liquid-glass"] .pdf-top-actions button.active {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+}
+
+/* 笔记顶栏统一悬浮玻璃胶囊 */
+.app[data-theme^="liquid-glass"] .note-header-slot,
+.app[data-theme^="liquid-glass"] .note-workspace-bar.reader-note-row .note-header-slot {
+  height: 38px;
+  min-width: 0;
+  padding: 3px 7px 3px 4px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  background: var(--liquid-glass-bg);
+  backdrop-filter: var(--liquid-glass-blur);
+  box-shadow: var(--glass-shadow);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.app[data-theme^="liquid-glass"] .markdown-workspace-head.compact-note-controls {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+.app[data-theme^="liquid-glass"] .note-workspace-bar .document-tab-strip {
+  height: 30px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.app[data-theme^="liquid-glass"] .note-tab-add-slot {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+}
+
+.app[data-theme^="liquid-glass"] .note-header-spacer {
+  flex: 1 1 0;
+  min-width: 4px;
+}
+
+.app[data-theme^="liquid-glass"] .note-controls-divider {
+  width: 1px;
+  height: 15px;
+  margin: 0 2px;
+  flex: none;
+  background: color-mix(in srgb, var(--line-strong) 45%, transparent);
+}
+
+.app[data-theme^="liquid-glass"] .note-workspace-bar .document-tab {
+  height: 30px;
+  border: 0 solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  transition: background-color var(--motion-feedback) var(--motion-ease-enter), color var(--motion-feedback) var(--motion-ease-enter);
+}
+
+.app[data-theme^="liquid-glass"] .note-workspace-bar .document-tab:hover {
+  background: var(--pill-hover);
+  color: var(--text);
+}
+
+.app[data-theme^="liquid-glass"] .note-workspace-bar .document-tab.active,
+.app[data-theme^="liquid-glass"] .note-workspace-bar .document-tab.foreground-tab {
+  background: rgba(255, 255, 255, 0.88);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px rgba(18, 28, 48, 0.08), 0 1px 4px rgba(18, 28, 48, 0.08);
+}
+
+.app[data-theme="liquid-glass-dark"] .note-workspace-bar .document-tab.active,
+.app[data-theme="liquid-glass-dark"] .note-workspace-bar .document-tab.foreground-tab {
+  background: rgba(44, 52, 70, 0.9);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 1px 5px rgba(0, 0, 0, 0.3);
+}
+
+.app[data-theme^="liquid-glass"] .note-workspace-bar .document-tab.foreground-tab > [role="tab"]::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  flex: none;
+}
+
+.app[data-theme^="liquid-glass"] .document-tab.active::after,
+.app[data-theme^="liquid-glass"] .tab-motion-line {
+  display: none;
+}
+
+.app[data-theme^="liquid-glass"] .note-workspace-bar .workspace-mode-switch.lg-mode-switch {
+  height: 30px;
+  padding: 2px;
+  gap: 2px;
+  border-radius: 999px;
+  background: var(--pill-hover);
+}
+
+.app[data-theme^="liquid-glass"] .note-workspace-bar .workspace-mode-switch.lg-mode-switch [role="radio"] {
+  height: 26px;
+  min-height: 26px;
+  padding: 0 9px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.app[data-theme^="liquid-glass"] .note-workspace-bar .workspace-mode-switch.lg-mode-switch [role="radio"][aria-checked="true"] {
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.app[data-theme^="liquid-glass"] .note-workspace-bar .workspace-icon-action {
+  height: 30px;
+  min-height: 30px;
+  width: 30px;
+  border-radius: 999px;
+}
+
+.app[data-theme^="liquid-glass"] .note-workspace-bar .workspace-icon-action.active {
+  color: var(--accent);
+}
+
+@container note-topbar (max-width: 620px) {
+  .app[data-theme^="liquid-glass"] .note-workspace-bar .compact-note-controls .workspace-mode-switch.lg-mode-switch [role="radio"] {
+    width: 30px;
+    min-width: 30px;
+    padding: 0;
+  }
+  .app[data-theme^="liquid-glass"] .note-workspace-bar .compact-note-controls .workspace-mode-switch.lg-mode-switch [role="radio"] > [data-glass-highlight] {
+    display: block !important;
+  }
+  .app[data-theme^="liquid-glass"] .note-workspace-bar .compact-note-controls .workspace-mode-switch.lg-mode-switch [role="radio"] > span:has(svg) {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+  }
+  .app[data-theme^="liquid-glass"] .note-workspace-bar .compact-note-controls .workspace-mode-switch.lg-mode-switch [role="radio"] > span:not(:has(svg)):not([data-glass-highlight]) {
+    display: none !important;
+  }
+}
+
+/* ============================================================================
+   2. 主体区与侧栏：全高铺满窗口，滚动内容从悬浮玻璃后滑过
+   ============================================================================ */
+
+.app[data-theme^="liquid-glass"] .body {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  padding: 12px 16px 14px 16px;
+  gap: 12px;
+  overflow: visible;
+  background: transparent;
+}
+
+.app[data-theme^="liquid-glass"] .body.sidebar-hidden {
+  gap: 0;
+}
+
+.app[data-theme^="liquid-glass"] .body > .sidebar {
+  width: calc(var(--topbar-cap-w) + 20px);
+  margin: -12px -10px -14px -10px;
+  padding: 62px 10px 0 10px;
+  gap: 9px;
+  border: 0 !important;
+  background: transparent;
+}
+
+.app[data-theme^="liquid-glass"] .search {
+  height: 36px;
+  padding: 0 8px 0 11px;
+  gap: 5px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  background: var(--liquid-glass-bg);
+  box-shadow: var(--glass-shadow);
+}
+
+.app[data-theme^="liquid-glass"] .folder-switcher {
+  margin-top: 0;
+  gap: 6px;
+}
+
+.app[data-theme^="liquid-glass"] .folder-switcher-trigger {
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  background: var(--liquid-glass-bg);
+  box-shadow: var(--glass-shadow);
+}
+
+.app[data-theme^="liquid-glass"] .folder-switcher .new-note-action {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border-radius: 999px;
+  color: #ffffff !important;
+}
+
+.app[data-theme^="liquid-glass"] .folder-back,
+.app[data-theme^="liquid-glass"] .folder-address {
+  height: 28px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  background: var(--liquid-glass-bg);
+  box-shadow: var(--glass-shadow);
+}
+
+.app[data-theme^="liquid-glass"] .folder-switcher .folder-back {
+  width: 28px;
+}
+
+.app[data-theme^="liquid-glass"] .folder-switcher .folder-address {
+  padding: 0 9px;
+}
+
+.app[data-theme^="liquid-glass"] .file-list {
+  margin: 0 -8px;
+  padding: 4px 8px 64px;
+  gap: 4px;
+  scrollbar-width: auto;
+}
+
+.app[data-theme^="liquid-glass"] .file-row {
+  min-height: 38px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  transition: background-color var(--motion-feedback) var(--motion-ease-enter), border-color var(--motion-feedback) var(--motion-ease-enter), box-shadow var(--motion-feedback) var(--motion-ease-enter);
+}
+
+.app[data-theme^="liquid-glass"] .file-row:hover {
+  background-color: var(--pill-hover);
+}
+
+.app[data-theme^="liquid-glass"] .file-row.selected {
+  background: var(--glass-bg-strong);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  color: var(--text);
+  font-weight: 580;
+}
+
+.app[data-theme^="liquid-glass"] :is(.file-icon, .folder-icon) {
+  height: 22px;
+  min-width: 34px;
+  padding: 0 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 680;
+}
+
+.app[data-theme^="liquid-glass"] .file-icon.epub {
+  min-width: 44px;
+}
+
+.app[data-theme^="liquid-glass"] .file-icon.md {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+}
+
+/* ============================================================================
+   3. 阅读器与笔记主卡片：全高沉浸，顶底留出滚动缓冲以实现真玻璃穿过折射
+   ============================================================================ */
+
+.app[data-theme^="liquid-glass"] .main,
+.app[data-theme^="liquid-glass"] .panes {
+  min-width: 0;
+  min-height: 0;
+  overflow: visible;
+  background: transparent;
+}
+
+.app[data-theme^="liquid-glass"] .pdf-pane {
+  position: relative;
+  border-radius: var(--card-radius);
+  background: transparent;
+}
+
+.app[data-theme^="liquid-glass"] .continuous-pdf {
+  padding-top: 60px;
+  padding-bottom: 92px;
+  scroll-padding-top: 64px;
+}
+
+.app[data-theme^="liquid-glass"] .pdf-page-slot {
+  border-radius: 14px;
+  background: transparent;
+  box-shadow: none;
+  margin: 0 auto 24px;
+}
+
+.app[data-theme^="liquid-glass"] .pdf-page-slot .canvas-holder,
+.app[data-theme^="liquid-glass"] .pdf-page-slot > .pdf-page-placeholder {
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--card-border);
+  box-shadow: var(--card-shadow);
+}
+
+.app[data-theme^="liquid-glass"] .pdf-bottom-dock {
+  bottom: 18px;
+  overflow: visible;
+}
+
+.app[data-theme^="liquid-glass"] .pdf-bottom-dock .pdf-tools button:is(.on, .active) {
+  background: var(--coral-grad);
+  color: #ffffff;
+  box-shadow: var(--coral-glow);
+}
+
+.app[data-theme^="liquid-glass"] .note-group {
+  --zuoren-outline-width: 186px;
+  --zuoren-outline-gap: 18px;
+  border-radius: var(--card-radius);
+  border: 1px solid var(--card-border);
+  background: var(--card-bg);
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
+}
+
+.app[data-theme^="liquid-glass"] .note-group:has(.note-body > .note-outline) {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.app[data-theme^="liquid-glass"] .note-group .note-body:has(> .note-outline) {
+  gap: var(--zuoren-outline-gap);
+  overflow: visible;
+}
+
+.app[data-theme^="liquid-glass"] .note-group .note-body:has(> .note-outline) > :is(.note-content, .empty-state) {
+  border-radius: var(--card-radius);
+  border: 1px solid var(--card-border);
+  background: var(--card-bg);
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
+}
+
+.app[data-theme^="liquid-glass"] .note-group .note-body :is(.cm-scroller, .markdown-preview) {
+  padding-top: 62px;
+  padding-bottom: 72px;
+  scroll-padding-top: 68px;
+  background: transparent;
+}
+
+.app[data-theme^="liquid-glass"] .note-group .cm-editor.cm-focused,
+.app[data-theme^="liquid-glass"] .note-group .cm-content:focus {
+  outline: none;
+}
+
+.app[data-theme^="liquid-glass"] .markdown-source-editor .cm-activeLine {
+  background-color: transparent !important;
+}
+
+.app[data-theme^="liquid-glass"] .panes.note.dual-notes {
+  gap: 14px;
+}
+
+.app[data-theme^="liquid-glass"] .panes.dual-notes .note-group.active-group {
+  border-color: color-mix(in srgb, var(--accent) 36%, var(--card-border));
+}
+
+.app[data-theme^="liquid-glass"] .note-foot {
+  bottom: 14px;
+  right: 16px;
+  padding: 6px 14px;
+  border-top: 0;
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  background: var(--liquid-glass-bg);
+  box-shadow: var(--glass-shadow);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.app[data-theme="liquid-glass-dark"] .note-foot {
+  color: rgba(237, 240, 245, 0.82);
+}
+
+.app[data-theme^="liquid-glass"] .file-context-menu {
+  padding: 8px;
+}
+
+.app[data-theme^="liquid-glass"] .file-context-menu button {
+  border-radius: 10px;
+}
+
+.app[data-theme^="liquid-glass"] [data-glass-host]:focus-visible {
+  outline: none;
+}
+
+.app[data-theme^="liquid-glass"] .note-pane:has(.note-body > .note-outline[aria-hidden="false"]) > .note-foot {
+  right: calc(var(--zuoren-outline-width) + var(--zuoren-outline-gap) + 16px);
+}
+
+.app[data-theme^="liquid-glass"] :is(.note-outline, .pdf-outline) {
+  width: var(--zuoren-outline-width, 186px);
+  border-left: 0;
+  background: transparent;
+  padding: 60px 2px 16px 2px;
+}
+
+.app[data-theme^="liquid-glass"] .epub-outline {
+  border-left: 0;
+  background: transparent;
+  padding: 8px 2px 16px 2px;
+}
+
+.app[data-theme^="liquid-glass"] :is(.note-outline.pdf-outline, .note-outline.epub-outline) {
+  width: min(var(--zuoren-outline-width, 186px), 40%);
+}
+
+/* EPUB 沉浸纸面：与经典主题保持完全一致的视口尺寸（52px 顶距 + 12px 上边距），切换主题不触发重排或重置页码 */
+.app[data-theme^="liquid-glass"] .epub-pane {
+  position: relative;
+  margin-top: 52px;
+  border-radius: var(--card-radius);
+  border: 1px solid var(--card-border);
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
+}
+
+.app[data-theme^="liquid-glass"] .epub-pane:has(.epub-outline) {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.app[data-theme^="liquid-glass"] .epub-pane:has(.epub-outline) .epub-content-row {
+  gap: 12px;
+}
+
+.app[data-theme^="liquid-glass"] .epub-reader-shell {
+  padding: 0;
+  background: var(--surface);
+}
+
+.app[data-theme^="liquid-glass"] .epub-pane:has(.epub-outline) .epub-reader-shell {
+  border-radius: var(--card-radius);
+  border: 1px solid var(--card-border);
+  box-shadow: var(--card-shadow);
+  overflow: hidden;
+}
+
+.app[data-theme^="liquid-glass"] .epub-annotation-panel {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  z-index: 12;
+  width: fit-content;
+  max-width: calc(100% - 32px);
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  background: var(--liquid-glass-bg);
+  backdrop-filter: var(--liquid-glass-blur);
+  box-shadow: var(--glass-shadow);
+}
+
+.app[data-theme^="liquid-glass"][data-sidebar="closed"] .epub-annotation-panel {
+  left: 58px;
+}
+
+/* ============================================================================
+   4. 设置浮层、真玻璃滑块/开关、搜索条、弹窗、右键菜单与提示条
+   ============================================================================ */
+
+.app[data-theme^="liquid-glass"] .floating-settings {
+  left: 16px;
+  bottom: 16px;
+  z-index: 42;
+}
+
+.app[data-theme^="liquid-glass"] .floating-settings > .quiet-action {
+  width: 34px;
+  height: 34px;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border-radius: 999px;
+  color: var(--text-muted);
+}
+
+.app[data-theme^="liquid-glass"] .floating-settings .settings-popover {
+  left: 0;
+  bottom: calc(100% + 10px);
+  top: auto;
+  right: auto;
+  width: 316px;
+  max-height: none;
+  overflow: visible;
+  padding: 14px 15px;
+  gap: 8px;
+  border-radius: 22px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg-strong);
+  box-shadow: var(--glass-shadow), 0 18px 46px rgba(10, 16, 30, 0.18);
+}
+
+.app[data-theme^="liquid-glass"] .settings-popover .theme-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.app[data-theme^="liquid-glass"] .settings-popover .theme-options button {
+  border-radius: 12px;
+  color: var(--text);
+}
+
+.app[data-theme="liquid-glass-dark"] .settings-popover :is(.settings-row, .settings-shortcuts summary, .settings-about summary, .shortcut-row dt) {
+  color: var(--text);
+}
+
+.app[data-theme="liquid-glass-dark"] .settings-popover :is(.settings-row small, .reset-reading-size, .about-version) {
+  color: var(--text-muted);
+}
+
+.app[data-theme^="liquid-glass"] .font-size-control {
+  gap: 8px;
+}
+
+.app[data-theme^="liquid-glass"] .font-size-control button {
+  border-radius: 10px;
+}
+
+.app[data-theme^="liquid-glass"] .lg-motion-switches {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.app[data-theme^="liquid-glass"] .lg-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 0;
+}
+
+.app[data-theme^="liquid-glass"] .lg-switch-row > div {
+  width: 100%;
+  justify-content: space-between;
+}
+
+.app[data-theme^="liquid-glass"] .lg-switch-row label {
+  color: var(--text);
+}
+
+.app[data-theme^="liquid-glass"] :is(
+  .folder-switcher-popover,
+  .file-context-menu,
+  .dialog,
+  .toast,
+  .find-bar,
+  .pdf-find-bar,
+  .epub-search-panel,
+  .selection-toolbar,
+  .pdf-text-actions,
+  .pdf-annotation-menu,
+  .epub-selection-actions
+) {
+  border-radius: 18px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg-strong);
+  box-shadow: var(--glass-shadow), 0 14px 36px rgba(10, 16, 30, 0.16);
+}
+
+.app[data-theme^="liquid-glass"] :is(.find-bar, .pdf-find-bar) {
+  position: relative;
+  z-index: 25;
+  margin-top: 56px;
+  margin-inline: 12px;
+}
+
+.app[data-theme^="liquid-glass"] .epub-search-panel {
+  top: 62px;
+  right: 12px;
+  bottom: 12px;
+}
+
+.app[data-theme^="liquid-glass"] .toast {
+  border-radius: 999px;
+  color: var(--toast-text);
+}
+
+.app[data-theme^="liquid-glass"] .toast button {
+  color: var(--toast-text);
+}
+
+/* 防止未分层 button 全局规则覆盖 WebGL2 玻璃宿主，并确保阴影/边缘折射不被裁切 */
+.app[data-theme^="liquid-glass"] [data-glass-host] {
+  overflow: visible;
+}
+
+.app[data-theme^="liquid-glass"] [data-glass-host][data-glass-ready] {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+
+/* 滚动条保持精致通透 */
+.app[data-theme^="liquid-glass"] :is(.file-list, .pdf-canvas-wrap, .markdown-preview, .cm-scroller)::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+.app[data-theme^="liquid-glass"] :is(.file-list, .pdf-canvas-wrap, .markdown-preview, .cm-scroller)::-webkit-scrollbar-track,
+.app[data-theme^="liquid-glass"] :is(.file-list, .pdf-canvas-wrap, .markdown-preview, .cm-scroller)::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.app[data-theme^="liquid-glass"] :is(.file-list, .pdf-canvas-wrap, .markdown-preview, .cm-scroller)::-webkit-scrollbar-thumb {
+  min-height: 32px;
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-faint) 34%, transparent) padding-box;
+}
+
+.app[data-theme^="liquid-glass"] :is(.file-list, .pdf-canvas-wrap, .markdown-preview, .cm-scroller)::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--text-faint) 56%, transparent) padding-box;
+}
+
+/* ============================================================================
+   5. 全屏、降级高对比度与窄屏适配
+   ============================================================================ */
+
+.app[data-theme^="liquid-glass"][data-fullscreen="true"] .topbar {
+  --chrome-hide-y: calc(-100% - 8px);
+}
+
+.app[data-theme^="liquid-glass"][data-fullscreen="true"] .floating-settings {
+  --chrome-hide-y: calc(100% + 24px);
+}
+
+.app[data-theme^="liquid-glass"][data-fullscreen="true"] .continuous-pdf {
+  padding-top: 24px;
+}
+
+.app[data-theme^="liquid-glass"][data-fullscreen="true"] .note-group .note-body :is(.cm-scroller, .markdown-preview) {
+  padding-top: 28px;
+}
+
+@media (max-width: 1120px) {
+  .app[data-theme^="liquid-glass"][data-sidebar="open"] {
+    --app-sidebar-width: 204px;
+    --topbar-cap-w: 192px;
+  }
+}
+
+@media (forced-colors: active) {
+  .app[data-theme^="liquid-glass"] [data-glass-host][data-glass-ready] {
+    border: 1px solid CanvasText !important;
+    background: Canvas !important;
+  }
+}

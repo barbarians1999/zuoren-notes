@@ -1,6 +1,6 @@
-// Refined three-theme palettes: 极简纯白 (constructivist), 温润宣纸 (constructivist-paper),
-// and 深墨夜读 (constructivist-dark). Preserves document contents, typography,
-// editor history, and reader instance identity.
+// Refined themes: classic matte stationery (constructivist, constructivist-paper, constructivist-dark)
+// and immersive WebGL2 Liquid Glass (liquid-glass-light, liquid-glass-dark).
+// Preserves document contents, typography, editor history, and reader instance identity.
 const makeTheme = (colorScheme, colors) => Object.freeze({ colorScheme, colors: Object.freeze(colors) });
 
 // 1. 极简纯白 — Crisp architectural porcelain white & warm alabaster chrome
@@ -57,11 +57,55 @@ const night = {
   'selected-row-bg': '#24262d', 'hover-text': '#f28c7b',
 };
 
+// 4. 液态玻璃·浅 — Luminous daylight optical glass desk & crisp porcelain reading sheets
+const liquidLight = {
+  ...day,
+  line: '#dce3ee', 'line-strong': '#aeb9ca',
+  surface: '#ffffff', 'surface-subtle': '#f7f9fc', 'surface-muted': '#eef2f7',
+  canvas: '#e9eff7', sidebar: '#f1f5fb', chrome: '#eef3fa', hover: '#e3eaf4',
+  scrollbar: '#8d99ab', 'code-bg': '#eef2f7',
+  accent: '#b83728', 'accent-hover': '#9c2b1e', 'accent-soft': '#fbeae7', 'accent-softer': '#fdf4f2', 'on-accent': '#ffffff',
+  'action-bg': '#b83728', 'action-hover': '#9c2b1e', 'on-action': '#ffffff',
+  'mode-bg': '#ffffff', 'on-mode': '#b83728', 'brand-yellow': '#efc94f',
+  danger: '#b62b2b', 'danger-soft': '#f9eae7',
+  text: '#14171f', 'text-muted': '#4d5565', 'text-faint': '#596171',
+  heading: '#0f1218', link: '#b03224', quote: '#4d5565', 'quote-line': '#9aa6b8',
+  'mark-bg': '#efc94f', 'mark-text': '#171717', 'toast-bg': '#ffffff', 'toast-text': '#14171f',
+  'pdf-icon-bg': '#f4eae0', 'pdf-icon-text': '#8a4f1b', 'epub-icon-bg': '#e4f1eb', 'epub-icon-text': '#226149',
+  'topbar-bg': '#eef3fa', 'topbar-text': '#14171f', 'topbar-hover': '#b83728',
+  'selected-row-bg': '#ffffff', 'hover-text': '#b83728',
+};
+
+// 5. 液态玻璃·暗 — Deep obsidian-indigo optical glass studio & warm bone reading sheets
+const liquidDark = {
+  ...night,
+  line: '#283040', 'line-strong': '#636e82',
+  surface: '#14171f', 'surface-subtle': '#191d27', 'surface-muted': '#202533',
+  canvas: '#0c0f16', sidebar: '#11151e', chrome: '#0f131b', hover: '#262c3b',
+  scrollbar: '#697488', 'code-bg': '#1e2330',
+  accent: '#f07c67', 'accent-hover': '#f79583', 'accent-soft': '#321e1e', 'accent-softer': '#261718', 'on-accent': '#12151c',
+  'action-bg': '#c94c3a', 'action-hover': '#b33b2b', 'on-action': '#ffffff',
+  'mode-bg': '#252b3b', 'on-mode': '#f79583', 'brand-yellow': '#efc94f',
+  danger: '#ff8d7f', 'danger-soft': '#341e1c',
+  text: '#edf0f5', 'text-muted': '#b2bac8', 'text-faint': '#99a3b5',
+  heading: '#f6f8fb', link: '#f07c67', quote: '#b2bac8', 'quote-line': '#5c6678',
+  'mark-bg': '#efc94f', 'mark-text': '#171717', 'toast-bg': '#1d222e', 'toast-text': '#edf0f5',
+  'pdf-icon-bg': '#2e241d', 'pdf-icon-text': '#e6a86c', 'epub-icon-bg': '#182b24', 'epub-icon-text': '#7bc4a8',
+  'topbar-bg': '#0f131b', 'topbar-text': '#edf0f5', 'topbar-hover': '#f79583',
+  'selected-row-bg': '#222836', 'hover-text': '#f79583',
+};
+
 const THEMES = Object.freeze({
   constructivist: makeTheme('light', day),
   'constructivist-paper': makeTheme('light', paperDay),
   'constructivist-dark': makeTheme('dark', night),
+  'liquid-glass-light': makeTheme('light', liquidLight),
+  'liquid-glass-dark': makeTheme('dark', liquidDark),
 });
+
+function isLiquidGlassTheme(theme) {
+  return theme === 'liquid-glass-light' || theme === 'liquid-glass-dark';
+}
 
 function parseThemePreference(saved) {
   if (typeof saved !== 'string') return 'constructivist';
@@ -78,4 +122,4 @@ function themeVariables(theme) {
   return Object.fromEntries(Object.entries(THEMES[theme].colors).map(([key, color]) => ['--' + key, color]));
 }
 
-module.exports = { THEMES, parseThemePreference, resolveTheme, themeVariables };
+module.exports = { THEMES, isLiquidGlassTheme, parseThemePreference, resolveTheme, themeVariables };

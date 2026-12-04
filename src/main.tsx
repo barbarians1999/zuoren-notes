@@ -24,7 +24,8 @@ import { upsertScrollMemory } from './sessionState.cjs';
 import { MutationBarrier, remapDescendantPath, sameOrDescendantPath } from './fileOperations.cjs';
 import { filePathKey } from './pathIdentity.cjs';
 
-import { THEMES, parseThemePreference, resolveTheme, themeVariables, type ThemeName } from './appearanceTheme.cjs';
+import { THEMES, isLiquidGlassTheme, parseThemePreference, resolveTheme, themeVariables, type ThemeName } from './appearanceTheme.cjs';
+import './ui/tailwind-liquid.css';
 import './styles.css';
 import { useFullscreenChrome } from './useFullscreenChrome';
 import { ReducedMotionContext, useDrawerMotion, useLayoutMotion, usePanelMotion, useTabMotion, useControlFeedback, useSegmentedPillMotion } from './uiMotion';
@@ -32,6 +33,18 @@ import { ContextMenu, ToastMessage, useOverlayFocus } from './ui/overlays';
 import { PaneSplitter } from './ui/PaneSplitter';
 import './ui/chrome.css';
 import './ui/desk-glass.css';
+import './ui/liquid-glass-theme.css';
+import {
+  GlassButton,
+  GlassButtonGroup,
+  GlassButtonGroupItem,
+  LiquidGlassContext,
+  LiquidGlassSlider,
+  LiquidGlassSurface,
+  LiquidGlassSwitch,
+  LiquidGlassTabs,
+  syncLiquidGlassTempo,
+} from './ui/liquidGlass';
 import { NOTE_FONT_FACES_CSS } from './noteFonts';
 
 Object.defineProperty(window, 'readerDiagnostics', { configurable: true, value: Object.freeze({ snapshot: () => diagnostics.snapshot() }) });
@@ -76,6 +89,8 @@ function applyTheme(theme: ThemeName) {
   const root = document.documentElement;
   const colorScheme = THEMES[theme].colorScheme;
   root.dataset.theme = theme;
+  root.dataset.colorScheme = colorScheme;
+  root.dataset.surfaceStyle = isLiquidGlassTheme(theme) ? 'liquid-glass' : 'stationery';
   root.style.colorScheme = colorScheme;
   document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', colorScheme);
   for (const [property, value] of Object.entries(themeVariables(theme))) root.style.setProperty(property, value);
@@ -128,6 +143,15 @@ function App() {
   useFullscreenChrome(windowState.fullscreen);
   const [themePreference, setThemePreference] = useState<ThemePreference>(initialThemePreference);
   const [systemDark, setSystemDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const resolvedTheme = resolveTheme(themePreference, systemDark);
+  const isLiquidGlass = isLiquidGlassTheme(resolvedTheme);
+  const liquidDark = THEMES[resolvedTheme].colorScheme === 'dark';
+  useEffect(() => { syncLiquidGlassTempo(motionReduced); }, [motionReduced]);
+  const liquidGlassState = useMemo(
+    () => ({ active: isLiquidGlass, dark: liquidDark, reducedMotion: motionReduced }),
+    [isLiquidGlass, liquidDark, motionReduced],
+  );
+  useLayoutEffect(() => { applyTheme(resolvedTheme); }, [resolvedTheme]);
   const [readingSize, setReadingSize] = useState(() => {
     const saved = Number(window.localStorage.getItem('zhaoye-reading-size'));
     return Number.isFinite(saved) && saved >= 14 && saved <= 28 ? saved : 18;
@@ -139,7 +163,7 @@ function App() {
   const splitHeaderRef = useRef<HTMLDivElement>(null);
   const layoutMotionRequested = useRef(false);
   useLayoutMotion(panesRef, layout, sessionReady, motionReduced, layoutMotionRequested);
-  useSegmentedPillMotion(layoutTabsRef, layout, sessionReady, motionReduced);
+  useSegmentedPillMotion(layoutTabsRef, layout, sessionReady, motionReduced, isLiquidGlass);
   const [root, setRootState] = useState('');
   const [roots, setRoots] = useState<string[]>([]);
   const [rootDirectories, setRootDirectories] = useState<Record<string, string>>({});
@@ -253,9 +277,6 @@ function App() {
     update(); media.addEventListener('change', update);
     return () => media.removeEventListener('change', update);
   }, [themePreference]);
-  const resolvedTheme = resolveTheme(themePreference, systemDark);
-
-  useLayoutEffect(() => { applyTheme(resolvedTheme); }, [resolvedTheme]);
 
   useEffect(() => {
     try { window.localStorage.setItem('zhaoye-theme', themePreference); }
@@ -992,35 +1013,62 @@ function App() {
     const box = event.currentTarget.getBoundingClientRect();
     setFileContextMenu({ entry, x: event.clientX || box.left, y: event.clientY || box.bottom });
   };
-  const layoutTabs = <nav ref={layoutTabsRef} className="layout-tabs" aria-label="工作模式">{([['read', '阅读'], ['note', '笔记'], ['split', '对照']] as const).map(([id, label]) => <button aria-pressed={layout === id} className={layout === id ? 'active' : ''} onClick={() => void changeLayout(id)} key={id}><span>{label}</span></button>)}</nav>;
+  const layoutTabs = isLiquidGlass ? (
+    <LiquidGlassTabs
+      ariaLabel="工作模式"
+      value={layout}
+      onValueChange={next => void changeLayout(next)}
+      className="layout-tabs lg-layout-tabs"
+      options={[
+        { value: 'read', label: '阅读' },
+        { value: 'note', label: '笔记' },
+        { value: 'split', label: '对照' },
+      ]}
+    />
+  ) : (
+    <nav ref={layoutTabsRef} className="layout-tabs" aria-label="工作模式">{([['read', '阅读'], ['note', '笔记'], ['split', '对照']] as const).map(([id, label]) => <button aria-pressed={layout === id} className={layout === id ? 'active' : ''} onClick={() => void changeLayout(id)} key={id}><span>{label}</span></button>)}</nav>
+  );
   useControlFeedback(appMotionRef, motionReduced, `${layout}:${root}:${workspace.currentDocument()?.note.path || activePdf?.path || activeEpub?.path || ''}`);
-  return <ReducedMotionContext.Provider value={motionReduced}><div ref={appMotionRef} className="app" inert={!sessionReady || workspace.committing} aria-busy={!sessionReady || workspace.committing} data-session-ready={sessionReady} data-motion={motionReduced ? 'reduced' : 'full'} data-edit-motion={editMotion && !motionReduced ? 'soft' : 'off'} data-delete-echo={editMotion && deleteEcho && !motionReduced ? 'on' : 'off'} data-theme={resolvedTheme} data-fullscreen={windowState.fullscreen} data-layout={layout} data-sidebar={sidebar ? 'open' : 'closed'} style={{ '--reading-size': `${readingSize}px`, '--note-body-font': NOTE_BODY_FONTS[noteBodyFont], '--note-source-font': NOTE_BODY_FONTS[noteBodyFont] } as React.CSSProperties}>
+  return <LiquidGlassContext.Provider value={liquidGlassState}><ReducedMotionContext.Provider value={motionReduced}><div ref={appMotionRef} className="app" inert={!sessionReady || workspace.committing} aria-busy={!sessionReady || workspace.committing} data-session-ready={sessionReady} data-motion={motionReduced ? 'reduced' : 'full'} data-edit-motion={editMotion && !motionReduced ? 'soft' : 'off'} data-delete-echo={editMotion && deleteEcho && !motionReduced ? 'on' : 'off'} data-theme={resolvedTheme} data-fullscreen={windowState.fullscreen} data-layout={layout} data-sidebar={sidebar ? 'open' : 'closed'} style={{ '--reading-size': `${readingSize}px`, '--note-body-font': NOTE_BODY_FONTS[noteBodyFont], '--note-source-font': NOTE_BODY_FONTS[noteBodyFont] } as React.CSSProperties}>
     <style>{NOTE_FONT_FACES_CSS}</style>
     {windowState.fullscreen && <div className="fullscreen-reveal-edge" aria-hidden="true"/>}
     <div className="app-shell-right">
       <header className="topbar">
         <div className="topbar-mode-cap">
-          <button className={'icon-button sidebar-toggle' + (sidebar ? ' active' : '')} aria-label={sidebar ? '收起资料栏' : '展开资料栏'} aria-pressed={sidebar} title={sidebar ? '收起资料栏' : '展开资料栏'} onClick={() => setSidebar(value => !value)}>{sidebar ? <PanelLeftClose size={17}/> : <PanelLeftOpen size={17}/>}</button>
+          {isLiquidGlass ? (
+            <GlassButton material="clear" size="sm" pull={!motionReduced} className={'icon-button sidebar-toggle w-[38px] !h-[38px] !px-0' + (sidebar ? ' active' : '')} aria-label={sidebar ? '收起资料栏' : '展开资料栏'} aria-pressed={sidebar} title={sidebar ? '收起资料栏' : '展开资料栏'} onClick={() => setSidebar(value => !value)}>{sidebar ? <PanelLeftClose size={17}/> : <PanelLeftOpen size={17}/>}</GlassButton>
+          ) : (
+            <button className={'icon-button sidebar-toggle' + (sidebar ? ' active' : '')} aria-label={sidebar ? '收起资料栏' : '展开资料栏'} aria-pressed={sidebar} title={sidebar ? '收起资料栏' : '展开资料栏'} onClick={() => setSidebar(value => !value)}>{sidebar ? <PanelLeftClose size={17}/> : <PanelLeftOpen size={17}/>}</button>
+          )}
           {layoutTabs}
         </div>
         <div ref={splitHeaderRef} className={'note-workspace-bar' + (epubVisible ? ' with-epub' : '') + (layout === 'split' ? ' reader-note-row' : '')} aria-label="资料标签与操作" style={{ '--split-at': `${splitAt}%`, '--split-ratio': splitAt / 100 } as React.CSSProperties}>
           <div className="reader-header-slot" ref={setReaderHeaderTarget} style={epubVisible || layout === 'split' || layout === 'read' ? undefined : { display: 'none' }}/>
-          <div className="note-header-slot" style={layout === 'read' ? { display: 'none' } : undefined}>
+          <div data-glass-host={isLiquidGlass ? '' : undefined} className="note-header-slot" style={layout === 'read' ? { display: 'none' } : undefined}>
+            <LiquidGlassSurface variant="bar" />
             <div className="document-tab-strip" ref={setNoteTabsTarget}/>
             <div className="note-tab-add-slot" ref={setNoteTabAddTarget}/>
             <span className="note-header-spacer" aria-hidden="true"/>
             <div className="note-controls-slot" ref={setNoteControlsTarget}/>
           </div>
         </div>
-        <div className="window-controls" aria-label="窗口控制">
-          <button aria-label="最小化窗口" title="最小化" onClick={() => void reader().windowControl('minimize')}><Minus size={16}/></button>
-          {windowState.fullscreen ? <button aria-label="退出全屏" title="退出全屏（F11）" onClick={() => void reader().windowControl('fullscreen')}><Minimize2 size={15}/></button> : <button aria-label={windowState.maximized ? '还原窗口' : '最大化窗口'} title={windowState.maximized ? '还原' : '最大化'} onClick={() => void reader().windowControl('maximize').then(setWindowState)}>{windowState.maximized ? <Copy size={13}/> : <Square size={13}/>}</button>}
-          <button className="window-close" aria-label="关闭窗口" title="关闭" onClick={() => void reader().windowControl('close')}><X size={17}/></button>
-        </div>
+        {isLiquidGlass ? (
+          <GlassButtonGroup size="sm" material="clear" className="window-controls" aria-label="窗口控制">
+            <GlassButtonGroupItem aria-label="最小化窗口" title="最小化" onClick={() => void reader().windowControl('minimize')}><Minus size={15}/></GlassButtonGroupItem>
+            {windowState.fullscreen ? <GlassButtonGroupItem aria-label="退出全屏" title="退出全屏（F11）" onClick={() => void reader().windowControl('fullscreen')}><Minimize2 size={14}/></GlassButtonGroupItem> : <GlassButtonGroupItem aria-label={windowState.maximized ? '还原窗口' : '最大化窗口'} title={windowState.maximized ? '还原' : '最大化'} onClick={() => void reader().windowControl('maximize').then(setWindowState)}>{windowState.maximized ? <Copy size={12}/> : <Square size={12}/>}</GlassButtonGroupItem>}
+            <GlassButtonGroupItem className="window-close" aria-label="关闭窗口" title="关闭" onClick={() => void reader().windowControl('close')}><X size={16}/></GlassButtonGroupItem>
+          </GlassButtonGroup>
+        ) : (
+          <div className="window-controls" aria-label="窗口控制">
+            <button aria-label="最小化窗口" title="最小化" onClick={() => void reader().windowControl('minimize')}><Minus size={16}/></button>
+            {windowState.fullscreen ? <button aria-label="退出全屏" title="退出全屏（F11）" onClick={() => void reader().windowControl('fullscreen')}><Minimize2 size={15}/></button> : <button aria-label={windowState.maximized ? '还原窗口' : '最大化窗口'} title={windowState.maximized ? '还原' : '最大化'} onClick={() => void reader().windowControl('maximize').then(setWindowState)}>{windowState.maximized ? <Copy size={13}/> : <Square size={13}/>}</button>}
+            <button className="window-close" aria-label="关闭窗口" title="关闭" onClick={() => void reader().windowControl('close')}><X size={17}/></button>
+          </div>
+        )}
       </header>
     <div className={sidebarMotion.present ? 'body' : 'body sidebar-hidden'}>
       {sidebarMotion.present && <aside ref={sidebarMotion.ref} className="sidebar" aria-hidden={!sidebar}>
-        <div className="search"><Search size={16}/><input value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => event.key === 'Enter' && void runSearch()} placeholder="搜索文件名或笔记内容" aria-label="搜索文件名或笔记内容"/>{query && <button aria-label="清空搜索" title="清空搜索" onClick={() => setQuery('')}><X size={14}/></button>}</div>
+        <div data-glass-host={isLiquidGlass ? '' : undefined} className="search"><LiquidGlassSurface variant="bar" /><Search size={16}/><input value={query} onChange={event => setQuery(event.target.value)} onKeyDown={event => event.key === 'Enter' && void runSearch()} placeholder="搜索文件名或笔记内容" aria-label="搜索文件名或笔记内容"/>{query && <button aria-label="清空搜索" title="清空搜索" onClick={() => setQuery('')}><X size={14}/></button>}</div>
         {!!root && !!query.trim() && (searchLoading || searchedQuery === query.trim() || results.length > 0) && <div className="sidebar-search-results" aria-live="polite">
           <div className="section-title search-results-head">
             <span>搜索结果</span>
@@ -1098,12 +1146,21 @@ function App() {
     </div>
     </div>
     <div className="settings-menu floating-settings" ref={settingsRef}>
-      <button className="quiet-action" aria-label="设置" aria-expanded={settingsOpen} aria-haspopup="dialog" title="设置" onClick={() => setSettingsOpen(value => !value)}><Settings2 size={16}/></button>
-      {settingsMotion.present && <div ref={settingsMotion.ref as React.RefObject<HTMLDivElement | null>} className="settings-popover" role="dialog" aria-label="阅读设置" tabIndex={-1} aria-hidden={!settingsOpen}>
+      {isLiquidGlass ? (
+        <GlassButton material="clear" size="sm" pull={!motionReduced} className="quiet-action w-[34px] !h-[34px] !px-0" aria-label="设置" aria-expanded={settingsOpen} aria-haspopup="dialog" title="设置" onClick={() => setSettingsOpen(value => !value)}><Settings2 size={16}/></GlassButton>
+      ) : (
+        <button className="quiet-action" aria-label="设置" aria-expanded={settingsOpen} aria-haspopup="dialog" title="设置" onClick={() => setSettingsOpen(value => !value)}><Settings2 size={16}/></button>
+      )}
+      {settingsMotion.present && <div ref={settingsMotion.ref as React.RefObject<HTMLDivElement | null>} data-glass-host={isLiquidGlass ? '' : undefined} className="settings-popover" role="dialog" aria-label="阅读设置" tabIndex={-1} aria-hidden={!settingsOpen}>
+        <LiquidGlassSurface variant="popover" blur={14} />
         <div className="settings-heading"><div><b>正文大小</b></div><strong>{readingSize}px</strong></div>
         <div className="font-size-control">
           <button aria-label="减小正文字体" title="减小" disabled={readingSize <= 14} onClick={() => setReadingSize(size => Math.max(14, size - 1))}>A−</button>
-          <input aria-label="正文字体大小" type="range" min="14" max="28" step="1" value={readingSize} onChange={event => setReadingSize(Number(event.target.value))}/>
+          {isLiquidGlass ? (
+            <LiquidGlassSlider min={14} max={28} step={1} value={readingSize} onChange={setReadingSize} />
+          ) : (
+            <input aria-label="正文字体大小" type="range" min="14" max="28" step="1" value={readingSize} onChange={event => setReadingSize(Number(event.target.value))}/>
+          )}
           <button aria-label="增大正文字体" title="增大" disabled={readingSize >= 28} onClick={() => setReadingSize(size => Math.min(28, size + 1))}>A＋</button>
         </div>
         <button className="reset-reading-size" disabled={readingSize === 18} onClick={() => setReadingSize(18)}>恢复默认 18px</button>
@@ -1123,12 +1180,30 @@ function App() {
               ['constructivist', '极简纯白', <span className="theme-swatch" style={{ background: 'linear-gradient(135deg, #ffffff 55%, #f4f4f2 55%)', borderColor: '#d0d0ca' }}/>],
               ['constructivist-paper', '温润宣纸', <span className="theme-swatch" style={{ background: 'linear-gradient(135deg, #fefcf8 55%, #f5f2eb 55%)', borderColor: '#d8d2c6' }}/>],
               ['constructivist-dark', '深墨夜读', <span className="theme-swatch" style={{ background: 'linear-gradient(135deg, #1b1c20 55%, #141518 55%)', borderColor: '#5a5d66' }}/>],
+              ['liquid-glass-light', '液态玻璃·浅', <span className="theme-swatch" style={{ background: 'linear-gradient(135deg, #ffffff 0%, #dce8fa 52%, #f9e9e5 100%)', borderColor: '#8fb4e8' }}/>],
+              ['liquid-glass-dark', '液态玻璃·暗', <span className="theme-swatch" style={{ background: 'linear-gradient(135deg, #27324b 0%, #101521 62%, #3a2324 100%)', borderColor: '#5c729b' }}/>],
               ['system', '跟随系统', <Monitor size={15}/>],
             ] as const).map(([value, label, icon]) => <button key={value} className={themePreference === value ? 'active' : ''} aria-pressed={themePreference === value} onClick={() => setThemePreference(value)}>{icon}<span>{label}</span></button>)}
           </div>
-          <label className="motion-preference"><input type="checkbox" checked={motionReduced} disabled={systemReduced} onChange={event => setReduceMotion(event.target.checked)}/><span>减少动效</span>{systemReduced && <small>系统已启用</small>}</label>
-          <label className="motion-preference"><input type="checkbox" checked={editMotion} disabled={motionReduced} onChange={event => setEditMotion(event.target.checked)}/><span>输入光标动效</span><small>试验</small></label>
-          <label className="motion-preference"><input type="checkbox" checked={deleteEcho} disabled={motionReduced || !editMotion} onChange={event => setDeleteEcho(event.target.checked)}/><span>删除淡出残影</span><small>试验</small></label>
+          {isLiquidGlass ? (
+            <div className="lg-motion-switches">
+              <div className="motion-preference lg-switch-row">
+                <LiquidGlassSwitch checked={motionReduced} disabled={systemReduced} onChange={setReduceMotion} label={systemReduced ? '减少动效（系统已启用）' : '减少动效'} />
+              </div>
+              <div className="motion-preference lg-switch-row">
+                <LiquidGlassSwitch checked={editMotion} disabled={motionReduced} onChange={setEditMotion} label="输入光标动效（试验）" />
+              </div>
+              <div className="motion-preference lg-switch-row">
+                <LiquidGlassSwitch checked={deleteEcho} disabled={motionReduced || !editMotion} onChange={setDeleteEcho} label="删除淡出残影（试验）" />
+              </div>
+            </div>
+          ) : (
+            <>
+              <label className="motion-preference"><input type="checkbox" checked={motionReduced} disabled={systemReduced} onChange={event => setReduceMotion(event.target.checked)}/><span>减少动效</span>{systemReduced && <small>系统已启用</small>}</label>
+              <label className="motion-preference"><input type="checkbox" checked={editMotion} disabled={motionReduced} onChange={event => setEditMotion(event.target.checked)}/><span>输入光标动效</span><small>试验</small></label>
+              <label className="motion-preference"><input type="checkbox" checked={deleteEcho} disabled={motionReduced || !editMotion} onChange={event => setDeleteEcho(event.target.checked)}/><span>删除淡出残影</span><small>试验</small></label>
+            </>
+          )}
         </div>
         <div className="settings-section">
           <button className="settings-row" title="F11 切换全屏；全屏时移到顶边显示工具栏，F6 聚焦工具栏" onClick={() => { setSettingsOpen(false); void reader().windowControl('fullscreen'); }}>{windowState.fullscreen ? <Minimize2 size={16}/> : <Maximize2 size={16}/>}<span>全屏阅读</span><small>{windowState.fullscreen ? '退出' : '进入'} · F11</small></button>
@@ -1181,7 +1256,7 @@ function App() {
       onRetry={pendingReaderSave.retry}/>}
     {modalConflict && conflictDoc && <ConflictDialog conflict={{ ...modalConflict, conflict: true }} mine={conflictDoc.recoveryConflict?.recovery.content || conflictDoc.text}
       closing={closing} onMine={() => resolveConflict('mine')} onDisk={() => resolveConflict('disk')} onSaveAs={() => resolveConflict('copy')}/>}
-  </div></ReducedMotionContext.Provider>;
+  </div></ReducedMotionContext.Provider></LiquidGlassContext.Provider>;
 }
 
 createRoot(document.getElementById('root')!).render(<App/>);

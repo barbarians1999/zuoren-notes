@@ -1,4 +1,4 @@
-export type ThemeName = 'constructivist' | 'constructivist-paper' | 'constructivist-dark';
+export type ThemeName = 'constructivist' | 'constructivist-paper' | 'constructivist-dark' | 'liquid-glass-light' | 'liquid-glass-dark';
 export type ThemePreference = ThemeName | 'system';
 export type ThemeColor = 'accent' | 'accent-hover' | 'accent-soft' | 'accent-softer' | 'on-accent'
   | 'danger' | 'danger-soft' | 'text' | 'text-muted' | 'text-faint' | 'line' | 'line-strong'
@@ -8,6 +8,7 @@ export type ThemeColor = 'accent' | 'accent-hover' | 'accent-soft' | 'accent-sof
   | 'action-bg' | 'action-hover' | 'on-action' | 'mode-bg' | 'on-mode' | 'brand-yellow'
   | 'topbar-bg' | 'topbar-text' | 'topbar-hover' | 'selected-row-bg' | 'hover-text';
 export const THEMES: Readonly<Record<ThemeName, { readonly colorScheme: 'light' | 'dark'; readonly colors: Readonly<Record<ThemeColor, string>> }>>;
+export function isLiquidGlassTheme(theme: ThemeName | string): boolean;
 export function parseThemePreference(saved: unknown): ThemePreference;
 export function resolveTheme(preference: ThemePreference, systemDark?: boolean): ThemeName;
 export function themeVariables(theme: ThemeName): Record<string, string>;

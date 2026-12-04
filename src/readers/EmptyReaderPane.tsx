@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom';
 import { BookOpen, Maximize2 } from 'lucide-react';
+import { GlassButton, GlassButtonGroup, GlassButtonGroupItem, useLiquidGlass } from '../ui/liquidGlass';
 
 export function EmptyReaderPane({
   fullscreen,
@@ -16,16 +17,27 @@ export function EmptyReaderPane({
   onOpenWorkspace?: () => void;
   headerTarget?: HTMLElement | null;
 }) {
+  const { active: liquidGlass, dark: liquidDark, reducedMotion } = useLiquidGlass();
   const headerToolbar = (
     <div className="pane-toolbar pdf-top-bar" data-empty="true" role="group" aria-label="PDF 阅读操作" title="PDF 阅读工具">
       <span className="toolbar-spacer" />
-      <div className="pdf-top-actions">
-        {!fullscreen && (
-          <button className="icon-button" aria-pressed={false} title="进入全屏阅读" aria-label="进入全屏阅读" onClick={onToggleFullscreen}>
-            <Maximize2 size={17} />
-          </button>
-        )}
-      </div>
+      {liquidGlass ? (
+        !fullscreen && (
+          <GlassButtonGroup size="sm" material="clear" className="pdf-top-actions" aria-label="PDF 顶部操作">
+            <GlassButtonGroupItem className="icon-button" aria-pressed={false} title="进入全屏阅读" aria-label="进入全屏阅读" onClick={onToggleFullscreen}>
+              <Maximize2 size={16} />
+            </GlassButtonGroupItem>
+          </GlassButtonGroup>
+        )
+      ) : (
+        <div className="pdf-top-actions">
+          {!fullscreen && (
+            <button className="icon-button" aria-pressed={false} title="进入全屏阅读" aria-label="进入全屏阅读" onClick={onToggleFullscreen}>
+              <Maximize2 size={17} />
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 
@@ -51,8 +63,16 @@ export function EmptyReaderPane({
               <small>支持批注高亮、划词摘录，并与右侧 Markdown 笔记双向回跳原文</small>
               {(onOpenFiles || onOpenWorkspace) && (
                 <div className="empty-reader-actions">
-                  {onOpenFiles && <button type="button" className="empty-reader-primary" onClick={onOpenFiles}>打开 PDF / EPUB</button>}
-                  {onOpenWorkspace && <button type="button" className="empty-reader-secondary" onClick={onOpenWorkspace}>打开资料文件夹</button>}
+                  {onOpenFiles && (liquidGlass ? (
+                    <GlassButton material="tinted" size="md" pull={!reducedMotion} className={`empty-reader-primary text-white ${liquidDark ? '!bg-[#c94c3a]' : '!bg-[#b83728]'}`} onClick={onOpenFiles}>打开 PDF / EPUB</GlassButton>
+                  ) : (
+                    <button type="button" className="empty-reader-primary" onClick={onOpenFiles}>打开 PDF / EPUB</button>
+                  ))}
+                  {onOpenWorkspace && (liquidGlass ? (
+                    <GlassButton material="clear" size="md" pull={!reducedMotion} className="empty-reader-secondary" onClick={onOpenWorkspace}>打开资料文件夹</GlassButton>
+                  ) : (
+                    <button type="button" className="empty-reader-secondary" onClick={onOpenWorkspace}>打开资料文件夹</button>
+                  ))}
                 </div>
               )}
             </div>

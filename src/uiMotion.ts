@@ -567,6 +567,7 @@ export function useSegmentedPillMotion(
   activeKey: string,
   ready: boolean,
   reduced: boolean,
+  disabled = false,
 ) {
   const controllerRef = useRef<PillController | null>(null);
   const latestRef = useRef({ activeKey, ready, reduced });
@@ -574,7 +575,7 @@ export function useSegmentedPillMotion(
 
   useLayoutEffect(() => {
     const root = host.current;
-    if (!root) return;
+    if (!root || disabled) return;
     const thumb = document.createElement('span');
     thumb.className = 'mode-switch-thumb';
     thumb.setAttribute('aria-hidden', 'true');
@@ -728,9 +729,10 @@ export function useSegmentedPillMotion(
       thumb.remove();
       delete root.dataset.pillMotion;
     };
-  }, [host]);
+  }, [host, disabled]);
 
   useLayoutEffect(() => {
+    if (disabled) return;
     controllerRef.current?.sync(activeKey, ready, reduced);
-  }, [host, activeKey, ready, reduced]);
+  }, [host, activeKey, ready, reduced, disabled]);
 }

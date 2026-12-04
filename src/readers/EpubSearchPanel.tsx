@@ -5,11 +5,13 @@ import type Section from 'epubjs/types/section';
 import type { FlatNavItem } from '../readerContext';
 import { stepMatchIndex } from '../findReplace';
 import { collectEpubMatches, findEpubSectionMatches, EPUB_SEARCH_LIMIT, type EpubSearchResult, type EpubSearchStatus } from './epubSearch';
+import { LiquidGlassSurface, useLiquidGlass } from '../ui/liquidGlass';
 
 export function EpubSearchPanel({ open, motionRef, data, toc, onNavigate, onClose, onClear }: {
   open: boolean; motionRef: RefObject<HTMLElement | null>;
   data: Uint8Array; toc: FlatNavItem[]; onNavigate: (result: EpubSearchResult) => Promise<boolean>; onClose: () => void; onClear: () => void;
 }) {
+  const { active: liquidGlass } = useLiquidGlass();
   const [query, setQuery] = useState(''), [caseSensitive, setCaseSensitive] = useState(false);
   const [snapshot, setSnapshot] = useState<{ query: string; caseSensitive: boolean; status: EpubSearchStatus; busy: boolean; error: string } | null>(null);
   const [activeCfi, setActiveCfi] = useState(''), [jumping, setJumping] = useState(false);
@@ -69,7 +71,7 @@ export function EpubSearchPanel({ open, motionRef, data, toc, onNavigate, onClos
     }
   }
   const status = current?.status;
-  return <aside ref={motionRef} className="epub-search-panel" aria-label="EPUB 全书搜索" aria-hidden={!open} onKeyDown={event => {
+  return <aside ref={motionRef} data-glass-host={liquidGlass ? '' : undefined} className="epub-search-panel" aria-label="EPUB 全书搜索" aria-hidden={!open} onKeyDown={event => {
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onClose(); }
     if (event.key === 'Enter' && event.target instanceof HTMLInputElement && event.target.type === 'text' && status?.results.length) {
@@ -78,6 +80,7 @@ export function EpubSearchPanel({ open, motionRef, data, toc, onNavigate, onClos
       void jump(status.results[stepMatchIndex(status.results.length, index, event.shiftKey ? -1 : 1)]);
     }
   }}>
+    <LiquidGlassSurface variant="popover" blur={12} />
     <div className="epub-search-head"><strong>全书搜索</strong><button type="button" aria-label="关闭 EPUB 搜索" title="关闭（Esc）" onClick={onClose}>×</button></div>
     <div className="epub-search-query"><div className="search epub-search-field"><Search size={15} aria-hidden="true"/><input autoFocus type="text" aria-label="EPUB 搜索文本" maxLength={200} placeholder="查找整本书" value={query} onChange={event => setQuery(event.target.value)}/></div><button type="button" className={caseSensitive ? 'selected' : ''} aria-label="EPUB 搜索区分大小写" aria-pressed={caseSensitive} title="区分大小写" onClick={() => setCaseSensitive(value => !value)}>Aa</button></div>
     <p className="epub-search-status" role="status">{!needle ? '输入关键词，可按 Enter 跳到下一项' : current?.error || (!current || current.busy ? `正在搜索${status?.total ? ` ${status.processed}/${status.total} 章` : '…'}` : status?.results.length ? `${status.results.length} 项结果` : '没有找到匹配内容')}</p>

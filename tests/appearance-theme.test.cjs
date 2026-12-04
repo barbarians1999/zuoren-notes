@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { THEMES, parseThemePreference, resolveTheme, themeVariables } = require('../src/appearanceTheme.cjs');
+const { THEMES, isLiquidGlassTheme, parseThemePreference, resolveTheme, themeVariables } = require('../src/appearanceTheme.cjs');
 
 function luminance(hex) {
   const channels = hex.slice(1).match(/../g).map(value => Number.parseInt(value, 16) / 255)
@@ -13,7 +13,10 @@ function contrast(a, b) {
 }
 
 test('legacy, custom and invalid theme preferences resolve safely', () => {
-  assert.deepEqual(Object.keys(THEMES), ['constructivist', 'constructivist-paper', 'constructivist-dark']);
+  assert.deepEqual(Object.keys(THEMES), ['constructivist', 'constructivist-paper', 'constructivist-dark', 'liquid-glass-light', 'liquid-glass-dark']);
+  assert.equal(isLiquidGlassTheme('liquid-glass-light'), true);
+  assert.equal(isLiquidGlassTheme('liquid-glass-dark'), true);
+  assert.equal(isLiquidGlassTheme('constructivist'), false);
   for (const name of Object.keys(THEMES)) assert.equal(parseThemePreference(name), name);
   for (const invalid of [null, undefined, '', 'unknown', '__proto__', 'constructor', {}, Object.create(null), 'constructivist-glass-ice', 'constructivist-glass-warm']) {
     assert.equal(parseThemePreference(invalid), 'constructivist');
@@ -29,6 +32,8 @@ test('legacy, custom and invalid theme preferences resolve safely', () => {
   assert.equal(THEMES['constructivist-dark'].colorScheme, 'dark');
   assert.equal(THEMES.constructivist.colorScheme, 'light');
   assert.equal(THEMES['constructivist-paper'].colorScheme, 'light');
+  assert.equal(THEMES['liquid-glass-light'].colorScheme, 'light');
+  assert.equal(THEMES['liquid-glass-dark'].colorScheme, 'dark');
   assert.equal(resolveTheme('constructivist-paper', true), 'constructivist-paper');
   assert.equal(resolveTheme('constructivist-glass-ice', true), 'constructivist');
   assert.equal(resolveTheme('constructivist-glass-warm', true), 'constructivist');

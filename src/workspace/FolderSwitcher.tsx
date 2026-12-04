@@ -6,6 +6,7 @@ import { filePathKey } from '../pathIdentity.cjs';
 import { buildFolderItems, folderBaseName } from './folderRoots.cjs';
 import { ReducedMotionContext, usePanelMotion } from '../uiMotion';
 import { useOverlayFocus } from '../ui/overlays';
+import { GlassButton, LiquidGlassSurface, useLiquidGlass } from '../ui/liquidGlass';
 
 export interface FolderSwitcherProps {
   roots: string[];
@@ -38,6 +39,7 @@ export function FolderSwitcher({
   const [position, setPosition] = useState({ left: 16, top: 108, maxHeight: 360 });
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const reducedMotion = useContext(ReducedMotionContext);
+  const { active: liquidGlass, dark: liquidDark } = useLiquidGlass();
   const motion = usePanelMotion(open, reducedMotion, 'down', () => triggerRef.current, 'scale', { enter: '--motion-overlay', exit: '--motion-exit' });
   const popoverRef = motion.ref as RefObject<HTMLDivElement | null>;
 
@@ -89,25 +91,42 @@ export function FolderSwitcher({
         <div className="folder-switcher-row">
           <button
             type="button"
+            data-glass-host={liquidGlass ? '' : undefined}
             className="folder-switcher-trigger empty-root-trigger"
             aria-label="添加文件夹"
             title="添加文件夹"
             disabled={disabled}
             onClick={() => onAddRoot()}
           >
+            <LiquidGlassSurface variant="bar" pull />
             <FolderOpen size={14} className="ws-folder-icon" />
             <span className="ws-name">添加文件夹…</span>
           </button>
-          <button
-            type="button"
-            className="new-note-action folder-switcher-new-note"
-            aria-label="新笔记"
-            title="新笔记"
-            disabled={disabled}
-            onClick={() => onNewNote()}
-          >
-            <Plus size={16} />
-          </button>
+          {liquidGlass ? (
+            <GlassButton
+              material="tinted"
+              size="sm"
+              pull={!reducedMotion}
+              className={`new-note-action folder-switcher-new-note w-[34px] !h-[34px] !px-0 text-white ${liquidDark ? '!bg-[#c94c3a]' : '!bg-[#b83728]'}`}
+              aria-label="新笔记"
+              title="新笔记"
+              disabled={disabled}
+              onClick={() => onNewNote()}
+            >
+              <Plus size={16} />
+            </GlassButton>
+          ) : (
+            <button
+              type="button"
+              className="new-note-action folder-switcher-new-note"
+              aria-label="新笔记"
+              title="新笔记"
+              disabled={disabled}
+              onClick={() => onNewNote()}
+            >
+              <Plus size={16} />
+            </button>
+          )}
         </div>
       </div>
     );
@@ -122,6 +141,7 @@ export function FolderSwitcher({
         <button
           ref={triggerRef}
           type="button"
+          data-glass-host={liquidGlass ? '' : undefined}
           className={'folder-switcher-trigger' + (open ? ' open' : '')}
           aria-haspopup="listbox"
           aria-expanded={open}
@@ -130,21 +150,37 @@ export function FolderSwitcher({
           disabled={disabled}
           onClick={() => setOpen(value => !value)}
         >
+          <LiquidGlassSurface variant="bar" pull />
           <FolderOpen size={14} className="ws-folder-icon" />
           <span className="ws-name">{displayName}</span>
           {items.length > 1 && <span className="ws-count" aria-label={`共 ${items.length} 个文件夹`}>{items.length}</span>}
           <ChevronDown size={13} className="ws-chevron" />
         </button>
-        <button
-          type="button"
-          className="new-note-action folder-switcher-new-note"
-          aria-label="新笔记"
-          title="新笔记"
-          disabled={disabled}
-          onClick={() => { setOpen(false); onNewNote(); }}
-        >
-          <Plus size={16} />
-        </button>
+        {liquidGlass ? (
+          <GlassButton
+            material="tinted"
+            size="sm"
+            pull={!reducedMotion}
+            className={`new-note-action folder-switcher-new-note w-[34px] !h-[34px] !px-0 text-white ${liquidDark ? '!bg-[#c94c3a]' : '!bg-[#b83728]'}`}
+            aria-label="新笔记"
+            title="新笔记"
+            disabled={disabled}
+            onClick={() => { setOpen(false); onNewNote(); }}
+          >
+            <Plus size={16} />
+          </GlassButton>
+        ) : (
+          <button
+            type="button"
+            className="new-note-action folder-switcher-new-note"
+            aria-label="新笔记"
+            title="新笔记"
+            disabled={disabled}
+            onClick={() => { setOpen(false); onNewNote(); }}
+          >
+            <Plus size={16} />
+          </button>
+        )}
       </div>
 
       {showSubfolderNav && directory && (
@@ -183,12 +219,14 @@ export function FolderSwitcher({
       {motion.present && createPortal(
         <div
           ref={popoverRef}
+          data-glass-host={liquidGlass ? '' : undefined}
           className="folder-switcher-popover"
           aria-label="已添加文件夹"
           aria-hidden={!open}
           tabIndex={-1}
           style={{ left: position.left, top: position.top, maxHeight: position.maxHeight }}
         >
+          <LiquidGlassSurface variant="popover" />
           <div className="ws-pop-header">
             <span>已添加文件夹</span>
             <span>{items.length} 个</span>

@@ -15,6 +15,7 @@ import type { EpubSearchResult } from './epubSearch';
 import type { ExcerptFlowResult } from './excerptFlow';
 import { NOTE_FONT_FACES_CSS } from '../noteFonts';
 import { ReducedMotionContext, motionNumber, motionText, useCollapseMotion, usePanelMotion } from '../uiMotion';
+import { LiquidGlassSurface, useLiquidGlass } from '../ui/liquidGlass';
 import headingFontUrl from '../assets/SourceHanSerifSC-VF.woff2?url';
 
 function showEpubHighlight(rendition: Rendition, range: string) {
@@ -726,6 +727,7 @@ export function EpubPane({ epub, theme, noteBodyFont, readingSize, headerTarget,
     clearSearchHighlight(); setSearchOpen(false); host.current?.focus({ preventScroll: true });
   }
 
+  const { active: liquidGlass } = useLiquidGlass();
   const currentOutline = toc.find(item => item.href === currentHref);
   return <section className="pane epub-pane" inert={closing} data-reflowing={reflowing} data-current-chapter={chapter} onPointerDownCapture={onActivate} onFocusCapture={onActivate} onKeyDownCapture={event => {
     if (!event.defaultPrevented && !event.nativeEvent.isComposing && event.key === 'Escape' && outline) {
@@ -738,7 +740,8 @@ export function EpubPane({ epub, theme, noteBodyFont, readingSize, headerTarget,
       event.preventDefault(); event.stopPropagation(); showSearchRef.current();
     }
   }}>
-    {headerTarget && createPortal(<div className="epub-navigation" data-reader-controls="epub" aria-label="EPUB 标签与操作">
+    {headerTarget && createPortal(<div data-glass-host={liquidGlass ? '' : undefined} className="epub-navigation" data-reader-controls="epub" aria-label="EPUB 标签与操作">
+      <LiquidGlassSurface variant="bar" />
       <div className="document-tab-strip reader-tab-strip" role="tablist" aria-label="阅读资料标签">
         <div className={'document-tab active reader-tab ' + (active ? 'foreground-tab' : '')} data-reader-tab="epub">
           <button role="tab" aria-selected={active} title={epub.path} disabled={closing} onClick={() => { onActivate(); host.current?.focus({ preventScroll: true }); }}><BookOpen size={14}/><span className="tab-file-name">{epub.name}</span></button>
@@ -754,7 +757,7 @@ export function EpubPane({ epub, theme, noteBodyFont, readingSize, headerTarget,
     </div>, headerTarget)}
     <div className="epub-content-row"><div className="epub-reader-shell"><div ref={host} className="epub-viewer"/>{loading && <div className="loading epub-loading">正在载入电子书…</div>}
       {searchMotion.present && <EpubSearchPanel open={searchOpen} motionRef={searchMotion.ref} data={epub.data} toc={toc} onNavigate={jumpSearch} onClose={closeSearch} onClear={clearSearchHighlight}/>}
-      {selectionMotion.present && lastSelection.current && <div ref={selectionMotion.ref as RefObject<HTMLDivElement | null>} className="epub-selection-actions" role="group" aria-label="处理选中文本" aria-hidden={!selection}><span title={lastSelection.current.quote}>{lastSelection.current.quote.slice(0, 72)}{lastSelection.current.quote.length > 72 ? '…' : ''}</span><ActionButton aria-label="复制 EPUB 选中文字" title="复制选中文字" identity={lastSelection.current.cfiRange} action={async () => { await navigator.clipboard.writeText(lastSelection.current!.quote); return true; }} successLabel="已复制" onError={onMessage}><Copy size={14}/>复制</ActionButton>{selectionFlow ? <><span className="epub-flow-status" role="status">{selectionFlow.error || '操作尚未完成'}</span><button className="primary" disabled={savingAnnotation || !selectionFlow.retry} onClick={() => void saveSelection(false)}>{selectionFlow.saved ? '重试摘录' : '重试保存'}</button></> : <><input aria-label="EPUB 批注" maxLength={10000} value={comment} onChange={event => setComment(event.target.value)} placeholder="可选批注"/><button className="primary" disabled={savingAnnotation} onClick={() => void saveSelection(false)}>高亮</button><button disabled={savingAnnotation} onClick={() => void saveSelection(!!excerptTarget)}>{excerptTarget ? `批注并${excerptTarget}` : '批注'}</button></>}<button disabled={savingAnnotation} onClick={() => { selectionActionGeneration.current += 1; setSelection(null); setComment(''); setSelectionFlow(null); selectionAnnotation.current = null; }}>取消</button></div>}
+      {selectionMotion.present && lastSelection.current && <div ref={selectionMotion.ref as RefObject<HTMLDivElement | null>} data-glass-host={liquidGlass ? '' : undefined} className="epub-selection-actions" role="group" aria-label="处理选中文本" aria-hidden={!selection}><LiquidGlassSurface variant="popover" blur={10} /><span title={lastSelection.current.quote}>{lastSelection.current.quote.slice(0, 72)}{lastSelection.current.quote.length > 72 ? '…' : ''}</span><ActionButton aria-label="复制 EPUB 选中文字" title="复制选中文字" identity={lastSelection.current.cfiRange} action={async () => { await navigator.clipboard.writeText(lastSelection.current!.quote); return true; }} successLabel="已复制" onError={onMessage}><Copy size={14}/>复制</ActionButton>{selectionFlow ? <><span className="epub-flow-status" role="status">{selectionFlow.error || '操作尚未完成'}</span><button className="primary" disabled={savingAnnotation || !selectionFlow.retry} onClick={() => void saveSelection(false)}>{selectionFlow.saved ? '重试摘录' : '重试保存'}</button></> : <><input aria-label="EPUB 批注" maxLength={10000} value={comment} onChange={event => setComment(event.target.value)} placeholder="可选批注"/><button className="primary" disabled={savingAnnotation} onClick={() => void saveSelection(false)}>高亮</button><button disabled={savingAnnotation} onClick={() => void saveSelection(!!excerptTarget)}>{excerptTarget ? `批注并${excerptTarget}` : '批注'}</button></>}<button disabled={savingAnnotation} onClick={() => { selectionActionGeneration.current += 1; setSelection(null); setComment(''); setSelectionFlow(null); selectionAnnotation.current = null; }}>取消</button></div>}
     </div><OutlinePanel open={outline} label="EPUB 大纲" className="epub-outline" emptyText={loading ? '正在读取目录…' : '这本电子书没有提供目录。'}
       onClose={() => setOutline(false)}
       returnFocus={() => headerTarget?.querySelector('[data-outline-toggle]') || null}

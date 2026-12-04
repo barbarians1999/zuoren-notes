@@ -7,7 +7,7 @@ const { spawnSync } = require('node:child_process');
 const { PDFDocument, StandardFonts } = require('pdf-lib');
 const JSZip = require('jszip');
 const { _electron } = require('./electronHarness.cjs');
-const { THEMES } = require('../src/appearanceTheme.cjs');
+const { THEMES, isLiquidGlassTheme } = require('../src/appearanceTheme.cjs');
 const { createSmokeWorkspace, cleanupSmokeWorkspace } = require('./smokeWorkspace.cjs');
 const { waitForFile } = require('./waitForFile.cjs');
 const { assertGlyphActions } = require('./chromeAssertions.cjs');
@@ -16,7 +16,11 @@ const labels = {
   constructivist: '极简纯白',
   'constructivist-paper': '温润宣纸',
   'constructivist-dark': '深墨夜读',
+  'liquid-glass-light': '液态玻璃·浅',
+  'liquid-glass-dark': '液态玻璃·暗',
 };
+const classicThemes = ['constructivist', 'constructivist-paper', 'constructivist-dark'];
+const themePaperDark = name => THEMES[name]?.colorScheme === 'dark';
 const custom = Object.keys(THEMES);
 let workspace, application;
 const rgb = hex => 'rgb(' + hex.slice(1).match(/../g).map(value => Number.parseInt(value, 16)).join(', ') + ')';
@@ -125,8 +129,9 @@ test('themes persist, share reader colors and preserve editing history, PDF pape
   });
   await editor.click(); await page.keyboard.press('Control+End'); await page.keyboard.insertText('\nTHEME-UNDO');
   for (const [name, theme] of Object.entries(THEMES)) {
+    const liquid = isLiquidGlassTheme(name);
     await chooseTheme(page, name);
-    assert.equal(await page.locator('.theme-options button').count(), 4);
+    assert.equal(await page.locator('.theme-options button').count(), 6);
     if (name === 'constructivist-dark') {
       assert.equal(await page.locator('.topbar').first().evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
       assert.equal(await page.locator('.sidebar').first().evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
@@ -140,71 +145,79 @@ test('themes persist, share reader colors and preserve editing history, PDF pape
     });
     assert.equal(colors.background, rgb(theme.colors.surface), name);
     assert.equal(colors.text, rgb(theme.colors.text), name);
-    assert.equal(colors.settingsBlur, 'none', name);
-    assert.notEqual(colors.settingsBg, 'rgba(0, 0, 0, 0)', name);
+    if (!liquid) {
+      assert.equal(colors.settingsBlur, 'none', name);
+      assert.notEqual(colors.settingsBg, 'rgba(0, 0, 0, 0)', name);
+    }
     assert.equal(colors.sidebar, 'rgba(0, 0, 0, 0)', name);
     assert.equal(colors.scheme, theme.colorScheme, name);
     assert.equal(colors.sameEditor, true, name);
     assert.deepEqual(await editor.evaluate(element => {
       const css = getComputedStyle(element); return { font: css.fontFamily, size: css.fontSize, leading: css.lineHeight, width: css.maxWidth };
     }), originalMetrics, 'theme does not alter document typography');
-    // Matte themes use white text on a coral gradient thumb.
-    const expectedModeColor = 'rgb(255, 255, 255)';
-    const expectedControls = { color: expectedModeColor, buttonBg: 'rgba(0, 0, 0, 0)', thumbRadius: '999px', hasGradient: true, aligned: true };
-    await page.waitForFunction(({ expectedColor, expectGradient }) => {
-      const btn = document.querySelector('.layout-tabs button.active');
-      const thumb = document.querySelector('.layout-tabs .mode-switch-thumb');
-      if (!btn || !thumb) return false;
-      const hasGradient = getComputedStyle(thumb).backgroundImage !== 'none';
-      return getComputedStyle(btn).color === expectedColor && hasGradient === expectGradient;
-    }, { expectedColor: expectedModeColor, expectGradient: true });
-    const controls = await page.locator('.layout-tabs').evaluate(tabs => {
-      const btn = tabs.querySelector('button.active'), thumb = tabs.querySelector('.mode-switch-thumb');
-      const btnCss = getComputedStyle(btn), thumbCss = getComputedStyle(thumb);
-      const bRect = btn.getBoundingClientRect(), tRect = thumb.getBoundingClientRect();
-      return {
-        color: btnCss.color,
-        buttonBg: btnCss.backgroundColor,
-        thumbRadius: thumbCss.borderTopLeftRadius,
-        hasGradient: thumbCss.backgroundImage !== 'none',
-        aligned: Math.abs(bRect.left - tRect.left) <= 1 && Math.abs(bRect.width - tRect.width) <= 1,
-      };
-    });
-    assert.deepEqual(controls, expectedControls, 'selected mode pill matches theme thumb style: ' + name);
-    await page.locator('.settings-menu > .quiet-action').hover();
-    assert.equal(await page.locator('.settings-menu > .quiet-action').evaluate(el => getComputedStyle(el).transform), 'none');
-    await page.mouse.move(1, 1);
-    await page.waitForFunction(expected => {
-      const css = selector => getComputedStyle(document.querySelector(selector));
-      return css('.settings-menu > .quiet-action').color !== expected.accent
-        && css('.file-row.selected').backgroundColor !== 'rgba(0, 0, 0, 0)';
-    }, { accent: rgb(theme.colors.accent) });
-    const visualRoles = await page.evaluate(() => {
-      const style = selector => getComputedStyle(document.querySelector(selector));
-      const md = style('.file-icon.md'), epub = style('.file-icon.epub');
-      return {
-        topbar: style('.topbar').backgroundColor,
-        selectedFileBorder: style('.file-row.selected').borderTopWidth,
-        selectedFileShadow: style('.file-row.selected').boxShadow,
-        newNoteBackground: style('.folder-switcher .new-note-action').backgroundImage,
-        newNoteColor: style('.folder-switcher .new-note-action').color,
-        markdownIcon: { background: md.backgroundColor, color: md.color },
-        epubIcon: { background: epub.backgroundColor, color: epub.color },
-        headingDecoration: style('.cm-md-heading').textDecorationLine,
-        quoteBackground: style('.cm-md-quote').backgroundColor,
-        codeRadius: style('.cm-md-code-preview').borderTopLeftRadius,
-      };
-    });
-    assert.equal(visualRoles.topbar, 'rgba(0, 0, 0, 0)');
-    assert.equal(visualRoles.selectedFileBorder, '1px');
-    assert.notEqual(visualRoles.selectedFileShadow, 'none');
-    assert.notEqual(visualRoles.newNoteBackground, 'none');
-    assert.equal(visualRoles.newNoteColor, 'rgb(255, 255, 255)');
-    assert.equal(visualRoles.markdownIcon.color, rgb(theme.colors.accent));
-    assert.deepEqual(visualRoles.epubIcon, { background: rgb(theme.colors['epub-icon-bg']), color: rgb(theme.colors['epub-icon-text']) });
-    assert.equal(visualRoles.headingDecoration, 'none');
-    assert.equal(visualRoles.quoteBackground, 'rgba(0, 0, 0, 0)');
-    assert.equal(visualRoles.codeRadius, '6px');
+    if (liquid) {
+      await page.waitForFunction(() => document.querySelectorAll('[data-glass-host][data-glass-ready]').length > 0);
+      assert.ok(await page.locator('.settings-popover [role="slider"]').count() >= 1, name + ' renders liquid RangeSlider');
+      assert.ok(await page.locator('.settings-popover [role="switch"]').count() >= 3, name + ' renders liquid Switches');
+    } else {
+      // Matte themes use white text on a coral gradient thumb.
+      const expectedModeColor = 'rgb(255, 255, 255)';
+      const expectedControls = { color: expectedModeColor, buttonBg: 'rgba(0, 0, 0, 0)', thumbRadius: '999px', hasGradient: true, aligned: true };
+      await page.waitForFunction(({ expectedColor, expectGradient }) => {
+        const btn = document.querySelector('.layout-tabs button.active');
+        const thumb = document.querySelector('.layout-tabs .mode-switch-thumb');
+        if (!btn || !thumb) return false;
+        const hasGradient = getComputedStyle(thumb).backgroundImage !== 'none';
+        return getComputedStyle(btn).color === expectedColor && hasGradient === expectGradient;
+      }, { expectedColor: expectedModeColor, expectGradient: true });
+      const controls = await page.locator('.layout-tabs').evaluate(tabs => {
+        const btn = tabs.querySelector('button.active'), thumb = tabs.querySelector('.mode-switch-thumb');
+        const btnCss = getComputedStyle(btn), thumbCss = getComputedStyle(thumb);
+        const bRect = btn.getBoundingClientRect(), tRect = thumb.getBoundingClientRect();
+        return {
+          color: btnCss.color,
+          buttonBg: btnCss.backgroundColor,
+          thumbRadius: thumbCss.borderTopLeftRadius,
+          hasGradient: thumbCss.backgroundImage !== 'none',
+          aligned: Math.abs(bRect.left - tRect.left) <= 1 && Math.abs(bRect.width - tRect.width) <= 1,
+        };
+      });
+      assert.deepEqual(controls, expectedControls, 'selected mode pill matches theme thumb style: ' + name);
+      await page.locator('.settings-menu > .quiet-action').hover();
+      assert.equal(await page.locator('.settings-menu > .quiet-action').evaluate(el => getComputedStyle(el).transform), 'none');
+      await page.mouse.move(1, 1);
+      await page.waitForFunction(expected => {
+        const css = selector => getComputedStyle(document.querySelector(selector));
+        return css('.settings-menu > .quiet-action').color !== expected.accent
+          && css('.file-row.selected').backgroundColor !== 'rgba(0, 0, 0, 0)';
+      }, { accent: rgb(theme.colors.accent) });
+      const visualRoles = await page.evaluate(() => {
+        const style = selector => getComputedStyle(document.querySelector(selector));
+        const md = style('.file-icon.md'), epub = style('.file-icon.epub');
+        return {
+          topbar: style('.topbar').backgroundColor,
+          selectedFileBorder: style('.file-row.selected').borderTopWidth,
+          selectedFileShadow: style('.file-row.selected').boxShadow,
+          newNoteBackground: style('.folder-switcher .new-note-action').backgroundImage,
+          newNoteColor: style('.folder-switcher .new-note-action').color,
+          markdownIcon: { background: md.backgroundColor, color: md.color },
+          epubIcon: { background: epub.backgroundColor, color: epub.color },
+          headingDecoration: style('.cm-md-heading').textDecorationLine,
+          quoteBackground: style('.cm-md-quote').backgroundColor,
+          codeRadius: style('.cm-md-code-preview').borderTopLeftRadius,
+        };
+      });
+      assert.equal(visualRoles.topbar, 'rgba(0, 0, 0, 0)');
+      assert.equal(visualRoles.selectedFileBorder, '1px');
+      assert.notEqual(visualRoles.selectedFileShadow, 'none');
+      assert.notEqual(visualRoles.newNoteBackground, 'none');
+      assert.equal(visualRoles.newNoteColor, 'rgb(255, 255, 255)');
+      assert.equal(visualRoles.markdownIcon.color, rgb(theme.colors.accent));
+      assert.deepEqual(visualRoles.epubIcon, { background: rgb(theme.colors['epub-icon-bg']), color: rgb(theme.colors['epub-icon-text']) });
+      assert.equal(visualRoles.headingDecoration, 'none');
+      assert.equal(visualRoles.quoteBackground, 'rgba(0, 0, 0, 0)');
+      assert.equal(visualRoles.codeRadius, '6px');
+    }
     const bounds = await page.locator('.settings-popover').boundingBox();
     const viewport = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
     assert.ok(bounds.x >= 0 && bounds.y >= 0 && bounds.x + bounds.width <= viewport.width && bounds.y + bounds.height <= viewport.height, 'settings remain in view');
@@ -220,14 +233,16 @@ test('themes persist, share reader colors and preserve editing history, PDF pape
       }
     }
     await closeSettings(page);
-    await assertGlyphActions(page, page.locator('.note-controls-slot .workspace-icon-action'));
+    if (!liquid) await assertGlyphActions(page, page.locator('.note-controls-slot .workspace-icon-action'));
     await page.locator('.file-row').filter({ hasText: 'theme.md' }).click({ button: 'right' });
     const menu = page.getByRole('menu'); await menu.waitFor();
     const menuStyle = await menu.evaluate(element => ({ bg: getComputedStyle(element).backgroundColor, blur: getComputedStyle(element).backdropFilter }));
-    assert.equal(menuStyle.bg, rgb(theme.colors.surface));
+    if (!liquid) assert.equal(menuStyle.bg, rgb(theme.colors.surface));
     assert.equal(await menu.getByRole('menuitem').first().evaluate(element => getComputedStyle(element).color), rgb(theme.colors.text));
-    if (custom.includes(name)) {
+    if (classicThemes.includes(name)) {
       assert.equal(await menu.evaluate(element => getComputedStyle(element).borderTopLeftRadius), '9px');
+    }
+    if (custom.includes(name)) {
       await screenshot(page, name + '-menu');
       if (name === 'constructivist-dark') {
         // Force a fresh pointer entry after screenshots/native window resizing;
@@ -247,7 +262,7 @@ test('themes persist, share reader colors and preserve editing history, PDF pape
   assert.doesNotMatch(await editor.innerText(), /THEME-UNDO/, 'theme changes retain undo history');
   assert.equal(await waitForFile(notePath, text => text === original), original);
   const beforeStat = await fs.stat(notePath);
-  await noteUI(page, 'primary').getByRole('button', { name: '切换到预览', exact: true }).click();
+  await noteUI(page, 'primary').locator('[aria-label="切换到预览"]').click();
   const preview = page.locator('.note-pane[data-pane-id="primary"] .markdown-preview'); await preview.waitFor();
   for (const name of custom) {
     await chooseTheme(page, name); await closeSettings(page);
@@ -273,6 +288,7 @@ test('themes persist, share reader colors and preserve editing history, PDF pape
     return { width: canvas.width, height: canvas.height, paper: [...canvas.getContext('2d').getImageData(0, 0, 1, 1).data] };
   });
   for (const name of custom) {
+    const liquid = isLiquidGlassTheme(name);
     await chooseTheme(page, name); await closeSettings(page);
     assert.equal(await pageNumber.inputValue(), '2');
     assert.equal(await page.evaluate(() => window.__themePdfCanvas === document.querySelector('[data-pdf-page="2"] canvas')), true);
@@ -281,10 +297,10 @@ test('themes persist, share reader colors and preserve editing history, PDF pape
       return { width: canvas.width, height: canvas.height, paper: [...canvas.getContext('2d').getImageData(0, 0, 1, 1).data] };
     });
     assert.equal(pdf.width, beforePdf.width); assert.equal(pdf.height, beforePdf.height);
-    assert.deepEqual(pdf.paper, name === 'constructivist-dark' ? [0, 0, 0, 255] : [255, 255, 255, 255]);
-    assert.equal(await page.locator('[data-pdf-page="2"] .canvas-holder').evaluate(element => getComputedStyle(element).backgroundColor), name === 'constructivist-dark' ? 'rgb(27, 28, 32)' : 'rgb(255, 255, 255)');
+    assert.deepEqual(pdf.paper, themePaperDark(name) ? [0, 0, 0, 255] : [255, 255, 255, 255]);
+    assert.equal(await page.locator('[data-pdf-page="2"] .canvas-holder').evaluate(element => getComputedStyle(element).backgroundColor), themePaperDark(name) ? 'rgb(27, 28, 32)' : 'rgb(255, 255, 255)');
     assert.equal(await page.locator('.pdf-navigation').evaluate(bar => bar.getBoundingClientRect().height), 44);
-    await assertGlyphActions(page, page.locator('.pdf-page-navigation button, .zoom-control button, .pdf-top-actions button'));
+    if (!liquid) await assertGlyphActions(page, page.locator('.pdf-page-navigation button, .zoom-control button, .pdf-top-actions button'));
     await screenshot(page, name + '-pdf');
     await resizeWindow(page, 960, 640);
     await screenshot(page, name + '-pdf-narrow');
@@ -308,6 +324,7 @@ test('themes persist, share reader colors and preserve editing history, PDF pape
   const beforeEpub = await page.evaluate(() => ({ chapter: document.querySelector('.epub-pane').dataset.currentChapter,
     font: window.__themeFrame.contentWindow.getComputedStyle(window.__themeBookDocument.body).fontFamily, text: window.__themeBookDocument.body.textContent }));
   for (const name of custom) {
+    const liquid = isLiquidGlassTheme(name);
     await chooseTheme(page, name); await closeSettings(page);
     await page.waitForFunction(color => {
       const frame = window.__themeFrame;
@@ -331,11 +348,13 @@ test('themes persist, share reader colors and preserve editing history, PDF pape
     const chrome = await page.locator('.epub-viewer').evaluate(viewer => ({ shadow: getComputedStyle(viewer).boxShadow,
       radius: getComputedStyle(viewer).borderTopLeftRadius, toolbar: document.querySelector('.epub-navigation').getBoundingClientRect().height }));
     assert.deepEqual(chrome, { shadow: 'none', radius: '0px', toolbar: 38 });
-    assert.equal(await page.locator('.epub-reader-shell').evaluate(shell => {
-      const css = getComputedStyle(shell), viewer = shell.querySelector('.epub-viewer'), inner = getComputedStyle(viewer);
-      return css.padding === '0px' && css.backgroundColor === inner.backgroundColor && inner.borderTopWidth === '0px';
-    }), true, 'EPUB reads on one surface without a gray mat or page frame');
-    await assertGlyphActions(page, page.locator('.epub-header-actions button'));
+    if (!liquid) {
+      assert.equal(await page.locator('.epub-reader-shell').evaluate(shell => {
+        const css = getComputedStyle(shell), viewer = shell.querySelector('.epub-viewer'), inner = getComputedStyle(viewer);
+        return css.padding === '0px' && css.backgroundColor === inner.backgroundColor && inner.borderTopWidth === '0px';
+      }), true, 'EPUB reads on one surface without a gray mat or page frame');
+      await assertGlyphActions(page, page.locator('.epub-header-actions button'));
+    }
     if (custom.includes(name)) await screenshot(page, name + '-epub');
 
   }
@@ -366,7 +385,7 @@ test('themes persist, share reader colors and preserve editing history, PDF pape
   await page.emulateMedia({ colorScheme: 'dark' });
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'constructivist', 'explicit palette ignores system changes');
   assert.equal(await page.getByRole('button', { name: '跟随系统', exact: true }).count(), 1);
-  assert.equal(await page.locator('.theme-options button').count(), 4);
+  assert.equal(await page.locator('.theme-options button').count(), 6);
   await page.emulateMedia({ colorScheme: 'light' });
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'constructivist');
   await page.getByRole('button', { name: '跟随系统', exact: true }).click();

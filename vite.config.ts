@@ -1,5 +1,6 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -22,6 +23,6 @@ function pdfWorkerFastPathPlugin(): Plugin {
 
 export default defineConfig({
   base: './',
-  plugins: [react(), pdfWorkerFastPathPlugin()],
+  plugins: [tailwindcss(), react(), pdfWorkerFastPathPlugin()],
   build: { chunkSizeWarningLimit: 1600 },
 });
