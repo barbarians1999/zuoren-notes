@@ -164,10 +164,16 @@ test('short UI motion preserves editor history, panel focus, PDF page and reduce
     assert.equal(await page.locator('.panes').evaluate(el => el.getAnimations().length), 0, 'restoring motion does not replay the layout');
     await holdLayoutMotion(layoutLabel(nextLayout));
     await page.getByRole('button', { name: '设置', exact: true }).click();
-    await page.locator('.motion-preference', { hasText: '减少动效' }).locator('input').check();
+    assert.equal(await page.locator('.settings-popover .motion-preference').count(), 0, 'legacy motion switches are removed');
+    assert.equal(await page.locator('.settings-popover [role="switch"]').count(), 0);
+    for (const removed of ['减少动效', '输入光标动效', '删除淡出残影']) {
+      assert.equal(await page.locator('.settings-popover').getByText(removed).count(), 0);
+    }
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.waitForFunction(() => document.querySelector('.app').dataset.motion === 'reduced');
-    assert.equal(await page.evaluate(() => window.__heldLayoutAnimation.playState), 'idle', 'the app preference cancels an in-flight layout change too');
-    await page.locator('.motion-preference', { hasText: '减少动效' }).locator('input').uncheck();
+    assert.equal(await page.evaluate(() => window.__heldLayoutAnimation.playState), 'idle', 'OS reduce-motion cancels an in-flight layout change even with settings open');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.waitForFunction(() => document.querySelector('.app').dataset.motion === 'full');
     await page.getByRole('button', { name: '设置', exact: true }).click();
     await layoutTabs.getByRole('button', { name: layoutLabel(originalLayout), exact: true }).click();
     await page.waitForFunction(value => document.querySelector('.app')?.getAttribute('data-layout') === value, originalLayout);
@@ -501,8 +507,10 @@ test('short UI motion preserves editor history, panel focus, PDF page and reduce
     await screenshot('motion-light-settings');
     await page.getByRole('button', { name: '深墨夜读', exact: true }).click();
     await screenshot('motion-dark-settings');
-    const reduce = page.locator('.motion-preference', { hasText: '减少动效' }).locator('input');
-    await reduce.check(); await page.waitForFunction(() => document.querySelector('.app').dataset.motion === 'reduced');
+    assert.equal(await page.locator('.settings-popover .motion-preference').count(), 0);
+    assert.equal(await page.locator('.settings-popover [role="switch"]').count(), 0);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.waitForFunction(() => document.querySelector('.app').dataset.motion === 'reduced');
     assert.equal(await page.locator('.settings-popover').evaluate(el => el.getAnimations().length), 0);
     await page.getByRole('button', { name: '设置', exact: true }).click();
     await clickText('bold phrase', 'left');
@@ -524,14 +532,9 @@ test('short UI motion preserves editor history, panel focus, PDF page and reduce
     await outline.click(); await page.locator('.note-outline').waitFor({ state: 'detached' });
     await page.reload(); await page.locator('.cm-content').waitFor();
     assert.equal(await page.locator('.app').getAttribute('data-motion'), 'reduced');
-    await page.getByRole('button', { name: '设置', exact: true }).click(); await reduce.uncheck();
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.waitForFunction(() => document.querySelector('.app').dataset.motion === 'reduced');
-    assert.equal(await reduce.isChecked(), true); assert.equal(await reduce.isDisabled(), true);
     await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.waitForFunction(() => document.querySelector('.app').dataset.motion === 'full');
     assert.equal(await page.locator('.sidebar').evaluate(el => el.getAnimations().length), 0, 'changing motion preferences does not replay panel entrances');
-    await page.getByRole('button', { name: '设置', exact: true }).click();
     await row('book.pdf').click(); await page.locator('.layout-tabs').getByRole('button', { name: '阅读', exact: true }).click();
     await page.waitForFunction(() => document.querySelector('[data-pdf-page="2"] canvas')?.width > 0);
     await page.waitForFunction(() => {
@@ -544,8 +547,7 @@ test('short UI motion preserves editor history, panel focus, PDF page and reduce
       window.__pdfMotionProbe = { canvas, textLayer, textNode, animation, text: textLayer.textContent };
       return true;
     });
-    await page.getByRole('button', { name: '设置', exact: true }).click();
-    await page.locator('.motion-preference', { hasText: '减少动效' }).locator('input').check();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.waitForFunction(() => document.querySelector('.app')?.dataset.motion === 'reduced');
     await page.waitForTimeout(200);
     assert.deepEqual(await page.evaluate(() => {
@@ -554,11 +556,8 @@ test('short UI motion preserves editor history, panel focus, PDF page and reduce
         sameTextLayer: probe.textLayer === currentLayer, sameTextNode: probe.textNode === currentLayer?.querySelector('span'),
         sameText: probe.text === currentLayer?.textContent, animationState: probe.animation.playState };
     }), { sameCanvas: true, sameTextLayer: true, sameTextNode: true, sameText: true, animationState: 'idle' }, 'reducing motion cancels the current page fade without rerendering its canvas or text');
-    await page.getByRole('button', { name: '设置', exact: true }).click();
-    await page.getByRole('button', { name: '设置', exact: true }).click();
-    await page.locator('.motion-preference', { hasText: '减少动效' }).locator('input').uncheck();
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
     await page.waitForFunction(() => document.querySelector('.app')?.dataset.motion === 'full');
-    await page.getByRole('button', { name: '设置', exact: true }).click();
     const input = page.getByRole('textbox', { name: '当前页码', exact: true }); await input.fill('2'); await input.press('Enter');
     await page.waitForFunction(() => document.querySelector('.page-control input')?.value === '2' && document.querySelector('.pdf-canvas-wrap').scrollTop > 400);
     const top = await page.locator('.pdf-canvas-wrap').evaluate(el => el.scrollTop);

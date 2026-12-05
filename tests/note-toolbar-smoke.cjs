@@ -91,15 +91,16 @@ test('single-row chrome routes to the focused view and stays usable across width
       }
     }
     await page.getByRole('button', { name: '设置', exact: true }).click();
-    const reduceMotion = page.getByRole('checkbox', { name: /减少动效/ });
-    await reduceMotion.check();
-    await page.getByRole('button', { name: '设置', exact: true }).click();
-    await buttons.last().hover();
-    assert.equal(await buttons.last().evaluate(element => getComputedStyle(element).transform), 'none', 'reduced motion disables hover movement');
-    await page.getByRole('button', { name: '设置', exact: true }).click();
-    await reduceMotion.uncheck();
+    assert.equal(await page.getByRole('checkbox', { name: /减少动效|输入光标动效|删除淡出残影/ }).count(), 0);
+    assert.equal(await page.locator('.settings-popover [role="switch"]').count(), 0);
     await page.getByRole('button', { name: '极简纯白', exact: true }).click();
     await page.getByRole('button', { name: '设置', exact: true }).click();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.waitForFunction(() => document.querySelector('.app')?.dataset.motion === 'reduced');
+    await buttons.last().hover();
+    assert.equal(await buttons.last().evaluate(element => getComputedStyle(element).transform), 'none', 'reduced motion disables hover movement');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.waitForFunction(() => document.querySelector('.app')?.dataset.motion === 'full');
     await page.mouse.move(1, 1);
   });
   await page.screenshot({ path: path.join(out, 'editor-single-constructivist.png') });

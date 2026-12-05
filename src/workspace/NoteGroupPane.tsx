@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom';
 import type { NoteWorkspace, NoteGroupId } from './noteWorkspace';
 import type { NoteViewState } from './noteDocument';
 import { ContextMenu } from '../ui/overlays';
+import { GlassButton, useLiquidGlass } from '../ui/liquidGlass';
 import { clearTabDragState, computeTabReorderTarget, getAppPortalHost, getTabDragState, setTabDragState, subscribeTabDrag, type TabDragState } from './tabDrag';
 
 type PendingFlip = { draggedId: string; oldSlotLeft: number; siblingLefts: Map<string, number> };
@@ -22,6 +23,7 @@ export function NoteGroupPane({ workspace, group, findCommand, onJump, insertReg
   tabsTarget: HTMLElement | null; tabAddTarget?: HTMLElement | null; controlsTarget: HTMLElement | null;
   foreground?: boolean; onFocus?: () => void;
 }) {
+  const { active: liquidGlass, dark: liquidDark, reducedMotion } = useLiquidGlass();
   const [menu, setMenu] = useState<{ id: string; x: number; y: number; trigger: HTMLElement | null } | null>(null);
   const [tabDrag, setTabDrag] = useState<TabDragState | null>(() => getTabDragState());
   const value = workspace.groups[group], tab = workspace.current(group), doc = tab?.document || null;
@@ -225,7 +227,7 @@ export function NoteGroupPane({ workspace, group, findCommand, onJump, insertReg
           }
           session.anchorX = session.slotLeft + session.offsetX;
         }
-        const slotContainer = cluster.closest<HTMLElement>('.note-header-slot') || stripEl;
+        const slotContainer = cluster.closest<HTMLElement>('.note-doc-island, .note-header-slot') || stripEl;
         const slotRect = slotContainer.getBoundingClientRect();
         const rawDx = moveEvent.clientX - session.anchorX;
         const minDx = Math.min(0, slotRect.left - session.slotLeft - 6);
@@ -347,7 +349,16 @@ export function NoteGroupPane({ workspace, group, findCommand, onJump, insertReg
         {doc?.externalReadError && <button className="workspace-icon-action" aria-label="从磁盘刷新笔记" title={doc.externalReadError} disabled={doc.polling || doc.blocked() || workspace.committing} onClick={() => void doc.refresh()}><RefreshCw size={16}/></button>}
         <span className="note-controls-divider" aria-hidden="true" />
         {showSplitButton && <button className={'workspace-icon-action' + (split ? ' active' : '')} aria-label="左右分屏笔记" aria-pressed={split} title={split ? '恢复单栏（保留全部标签）' : '在右侧打开当前笔记'} onClick={onSplit}><Columns2 size={17}/></button>}</>}/>
-    {!doc && <div className="empty-tab-actions"><button onClick={onOpen}>打开笔记</button><button onClick={onNew}>新建笔记</button></div>}
+    {!doc && <div className="empty-tab-actions">
+      {liquidGlass ? (
+        <>
+          <GlassButton material="clear" size="sm" pull={!reducedMotion} onClick={onOpen}>打开笔记</GlassButton>
+          <GlassButton material="tinted" size="sm" pull={!reducedMotion} className={`text-white ${liquidDark ? '!bg-[#c94c3a]' : '!bg-[#b83728]'}`} onClick={onNew}>新建笔记</GlassButton>
+        </>
+      ) : (
+        <><button onClick={onOpen}>打开笔记</button><button onClick={onNew}>新建笔记</button></>
+      )}
+    </div>}
     <ContextMenu open={!!(selected && menu)} x={menu?.x ?? 0} y={menu?.y ?? 0} returnFocus={menu?.trigger} label="标签操作" onClose={() => setMenu(null)}>
       {selected && menu && selected.document && <button role="menuitem" onClick={() => { setMenu(null); onRight(selected.document!.note.path); }}>在右侧打开</button>}
       {selected && menu && selected.document && <button role="menuitem" disabled={selected.document.polling || selected.document.blocked() || workspace.committing} onClick={() => { const targetDoc = selected.document; setMenu(null); if (targetDoc) void targetDoc.refresh(); }}><span>从磁盘刷新</span><kbd aria-hidden="true">F5</kbd></button>}

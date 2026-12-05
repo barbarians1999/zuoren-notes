@@ -15,7 +15,7 @@ import type { EpubSearchResult } from './epubSearch';
 import type { ExcerptFlowResult } from './excerptFlow';
 import { NOTE_FONT_FACES_CSS } from '../noteFonts';
 import { ReducedMotionContext, motionNumber, motionText, useCollapseMotion, usePanelMotion } from '../uiMotion';
-import { LiquidGlassSurface, useLiquidGlass } from '../ui/liquidGlass';
+import { GlassButtonGroup, GlassButtonGroupItem, LiquidGlassSurface, useLiquidGlass } from '../ui/liquidGlass';
 import headingFontUrl from '../assets/SourceHanSerifSC-VF.woff2?url';
 
 function showEpubHighlight(rendition: Rendition, range: string) {
@@ -740,20 +740,30 @@ export function EpubPane({ epub, theme, noteBodyFont, readingSize, headerTarget,
       event.preventDefault(); event.stopPropagation(); showSearchRef.current();
     }
   }}>
-    {headerTarget && createPortal(<div data-glass-host={liquidGlass ? '' : undefined} className="epub-navigation" data-reader-controls="epub" aria-label="EPUB 标签与操作">
-      <LiquidGlassSurface variant="bar" />
-      <div className="document-tab-strip reader-tab-strip" role="tablist" aria-label="阅读资料标签">
+    {headerTarget && createPortal(<div className="epub-navigation" data-reader-controls="epub" aria-label="EPUB 标签与操作">
+      <div data-glass-host={liquidGlass ? '' : undefined} className="document-tab-strip reader-tab-strip" role="tablist" aria-label="阅读资料标签">
+        <LiquidGlassSurface variant="bar" />
         <div className={'document-tab active reader-tab ' + (active ? 'foreground-tab' : '')} data-reader-tab="epub">
           <button role="tab" aria-selected={active} title={epub.path} disabled={closing} onClick={() => { onActivate(); host.current?.focus({ preventScroll: true }); }}><BookOpen size={14}/><span className="tab-file-name">{epub.name}</span></button>
           <button aria-label={'关闭 ' + epub.name} title="关闭资料（Ctrl+W）" disabled={closing} onClick={onClose}><X size={13}/></button>
         </div>
       </div>
-      <div className="epub-header-actions">
-        <button className="workspace-icon-action" title="上一页（←／滚轮向上）" aria-label="上一页" disabled={loading || reflowing || closing} onClick={() => navigateRef.current('prev')}><ChevronLeft size={17}/></button>
-        <button className="workspace-icon-action" title="下一页（→／滚轮向下）" aria-label="下一页" disabled={loading || reflowing || closing} onClick={() => navigateRef.current('next')}><ChevronRight size={17}/></button>
-        <button className="workspace-icon-action" aria-label="在 EPUB 中查找" title="全书搜索（Ctrl+F）" disabled={closing} onClick={() => showSearchRef.current()}><Search size={15}/></button>
-        <button data-outline-toggle className={'workspace-icon-action ' + (outline ? 'active' : '')} aria-label={outline ? '收起 EPUB 大纲' : '展开 EPUB 大纲'} title={`${outline ? '收起大纲' : '展开大纲'}${chapter ? ` · ${chapter}` : ''}`} aria-pressed={outline} aria-expanded={outline} disabled={closing} onClick={() => { if (!outline && searchOpen) closeSearch(); setOutline(value => !value); }}><List size={17}/></button>
-      </div>
+      {liquidGlass && <span className="epub-header-spacer" aria-hidden="true" />}
+      {liquidGlass ? (
+        <GlassButtonGroup size="sm" material="clear" className="epub-header-actions" aria-label="EPUB 顶部操作">
+          <GlassButtonGroupItem className="workspace-icon-action" title="上一页（←／滚轮向上）" aria-label="上一页" disabled={loading || reflowing || closing} onClick={() => navigateRef.current('prev')}><ChevronLeft size={16}/></GlassButtonGroupItem>
+          <GlassButtonGroupItem className="workspace-icon-action" title="下一页（→／滚轮向下）" aria-label="下一页" disabled={loading || reflowing || closing} onClick={() => navigateRef.current('next')}><ChevronRight size={16}/></GlassButtonGroupItem>
+          <GlassButtonGroupItem className="workspace-icon-action" aria-label="在 EPUB 中查找" title="全书搜索（Ctrl+F）" disabled={closing} onClick={() => showSearchRef.current()}><Search size={15}/></GlassButtonGroupItem>
+          <GlassButtonGroupItem data-outline-toggle className={'workspace-icon-action' + (outline ? ' active' : '')} aria-label={outline ? '收起 EPUB 大纲' : '展开 EPUB 大纲'} title={`${outline ? '收起大纲' : '展开大纲'}${chapter ? ` · ${chapter}` : ''}`} aria-pressed={outline} aria-expanded={outline} disabled={closing} onClick={() => { if (!outline && searchOpen) closeSearch(); setOutline(value => !value); }}><List size={16}/></GlassButtonGroupItem>
+        </GlassButtonGroup>
+      ) : (
+        <div className="epub-header-actions">
+          <button className="workspace-icon-action" title="上一页（←／滚轮向上）" aria-label="上一页" disabled={loading || reflowing || closing} onClick={() => navigateRef.current('prev')}><ChevronLeft size={17}/></button>
+          <button className="workspace-icon-action" title="下一页（→／滚轮向下）" aria-label="下一页" disabled={loading || reflowing || closing} onClick={() => navigateRef.current('next')}><ChevronRight size={17}/></button>
+          <button className="workspace-icon-action" aria-label="在 EPUB 中查找" title="全书搜索（Ctrl+F）" disabled={closing} onClick={() => showSearchRef.current()}><Search size={15}/></button>
+          <button data-outline-toggle className={'workspace-icon-action ' + (outline ? 'active' : '')} aria-label={outline ? '收起 EPUB 大纲' : '展开 EPUB 大纲'} title={`${outline ? '收起大纲' : '展开大纲'}${chapter ? ` · ${chapter}` : ''}`} aria-pressed={outline} aria-expanded={outline} disabled={closing} onClick={() => { if (!outline && searchOpen) closeSearch(); setOutline(value => !value); }}><List size={17}/></button>
+        </div>
+      )}
     </div>, headerTarget)}
     <div className="epub-content-row"><div className="epub-reader-shell"><div ref={host} className="epub-viewer"/>{loading && <div className="loading epub-loading">正在载入电子书…</div>}
       {searchMotion.present && <EpubSearchPanel open={searchOpen} motionRef={searchMotion.ref} data={epub.data} toc={toc} onNavigate={jumpSearch} onClose={closeSearch} onClear={clearSearchHighlight}/>}
@@ -763,7 +773,8 @@ export function EpubPane({ epub, theme, noteBodyFont, readingSize, headerTarget,
       returnFocus={() => headerTarget?.querySelector('[data-outline-toggle]') || null}
       items={toc.map((item, index) => ({ id: String(index), label: item.label, depth: item.depth, active: item === currentOutline }))}
       onSelect={item => { const entry = toc[Number(item.id)]; if (entry) display(entry.href); }}/></div>
-    <aside className="epub-annotation-panel">
+    <aside data-glass-host={liquidGlass ? '' : undefined} className="epub-annotation-panel">
+      <LiquidGlassSurface variant="dock" blur={6} />
       <div className="epub-annotation-heading">
         <button className="epub-annotation-toggle" aria-expanded={annotationsOpen} onClick={() => setAnnotationsOpen(value => !value)}>标注（{epub.meta.annotations.length}）{annotationsOpen ? '　收起' : '　展开'}</button>
         {deletedAnnotation && <div className="inline-undo" role="status">已取消高亮<button onClick={() => void undoDelete()} disabled={savingAnnotation}>撤销</button><button aria-label="关闭撤销提示" onClick={() => setDeletedAnnotation(null)}>×</button></div>}

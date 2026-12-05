@@ -103,23 +103,48 @@ const THEMES = Object.freeze({
   'liquid-glass-dark': makeTheme('dark', liquidDark),
 });
 
+const LIGHT_THEMES = Object.freeze(['constructivist', 'constructivist-paper', 'liquid-glass-light']);
+const DARK_THEMES = Object.freeze(['constructivist-dark', 'liquid-glass-dark']);
+
 function isLiquidGlassTheme(theme) {
   return theme === 'liquid-glass-light' || theme === 'liquid-glass-dark';
+}
+function isSystemThemePreference(preference) {
+  return preference === 'system' || preference === 'liquid-glass-system';
+}
+
+function parseSystemThemeChoice(saved, scheme) {
+  if (typeof saved !== 'string' || !Object.hasOwn(THEMES, saved)) return null;
+  if (THEMES[saved].colorScheme !== scheme) return null;
+  return saved;
+}
+
+function resolveSystemThemePair(preference, overrides = null) {
+  const isLiquidGlassSystem = preference === 'liquid-glass-system';
+  const defaultLight = isLiquidGlassSystem ? 'liquid-glass-light' : 'constructivist';
+  const defaultDark = isLiquidGlassSystem ? 'liquid-glass-dark' : 'constructivist-dark';
+  const light = parseSystemThemeChoice(overrides && overrides.light, 'light') || defaultLight;
+  const dark = parseSystemThemeChoice(overrides && overrides.dark, 'dark') || defaultDark;
+  return { light, dark };
 }
 
 function parseThemePreference(saved) {
   if (typeof saved !== 'string') return 'constructivist';
-  if (saved === 'system') return 'system';
+  if (saved === 'system' || saved === 'liquid-glass-system') return saved;
   if (Object.hasOwn(THEMES, saved)) return saved;
   if (saved === 'dark' || saved === 'red-black') return 'constructivist-dark';
   return 'constructivist';
 }
-function resolveTheme(preference, systemDark = false) {
+function resolveTheme(preference, systemDark = false, systemPair = null) {
   const parsed = parseThemePreference(preference);
-  return parsed === 'system' ? (systemDark ? 'constructivist-dark' : 'constructivist') : parsed;
+  if (isSystemThemePreference(parsed)) {
+    const pair = resolveSystemThemePair(parsed, systemPair);
+    return systemDark ? pair.dark : pair.light;
+  }
+  return parsed;
 }
 function themeVariables(theme) {
   return Object.fromEntries(Object.entries(THEMES[theme].colors).map(([key, color]) => ['--' + key, color]));
 }
 
-module.exports = { THEMES, isLiquidGlassTheme, parseThemePreference, resolveTheme, themeVariables };
+module.exports = { THEMES, LIGHT_THEMES, DARK_THEMES, isLiquidGlassTheme, isSystemThemePreference, parseSystemThemeChoice, resolveSystemThemePair, parseThemePreference, resolveTheme, themeVariables };

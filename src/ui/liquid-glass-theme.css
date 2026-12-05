@@ -3,14 +3,15 @@
 .app[data-theme^="liquid-glass"] {
   --chrome-rail-width: 0px;
   --chrome-topbar-height: 60px;
-  --app-sidebar-width: 240px;
+  --app-sidebar-width: 256px;
   --topbar-cap-w: 228px;
-  --radius: 14px;
+  --radius: 12px;
   --control-radius: 12px;
-  --card-radius: 22px;
-  --glass-bg: rgba(248, 250, 255, 0.76);
-  --glass-bg-strong: rgba(255, 255, 255, 0.88);
-  --liquid-glass-bg: rgba(248, 250, 255, 0.68);
+  --row-radius: 8px;
+  --card-radius: 20px;
+  --glass-bg: rgba(248, 250, 255, 0.78);
+  --glass-bg-strong: rgba(255, 255, 255, 0.90);
+  --liquid-glass-bg: rgba(248, 250, 255, 0.70);
   --liquid-glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.65) 0%, rgba(255, 255, 255, 0.16) 100%);
   --liquid-glass-blur: blur(16px) saturate(1.4);
   --glass-border: rgba(255, 255, 255, 0.65);
@@ -38,9 +39,9 @@
 }
 
 .app[data-theme="liquid-glass-dark"] {
-  --glass-bg: rgba(24, 29, 42, 0.76);
-  --glass-bg-strong: rgba(28, 34, 48, 0.88);
-  --liquid-glass-bg: rgba(26, 32, 46, 0.64);
+  --glass-bg: rgba(24, 29, 42, 0.78);
+  --glass-bg-strong: rgba(28, 34, 48, 0.90);
+  --liquid-glass-bg: rgba(26, 32, 46, 0.68);
   --liquid-glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.02) 100%);
   --liquid-glass-blur: blur(18px) saturate(1.45);
   --glass-border: rgba(255, 255, 255, 0.16);
@@ -113,16 +114,32 @@
   .layout-tabs,
   .pdf-doc-pill,
   .pdf-top-actions,
-  .epub-navigation,
-  .note-header-slot,
+  .epub-navigation .reader-tab-strip,
+  .epub-header-actions,
+  .note-doc-island,
+  .note-controls-slot,
   .window-controls
 ) {
   pointer-events: auto;
   -webkit-app-region: no-drag;
 }
 
-.app[data-theme^="liquid-glass"] .topbar .pdf-doc-pill {
+.app[data-theme^="liquid-glass"] .topbar .pdf-doc-pill,
+.app[data-theme^="liquid-glass"] .topbar :is(.note-header-spacer, .epub-header-spacer, .toolbar-spacer) {
+  pointer-events: auto;
   -webkit-app-region: drag;
+}
+
+.app[data-theme^="liquid-glass"] :is(.pdf-top-bar, .epub-navigation, .note-header-slot) {
+  pointer-events: none;
+}
+
+.app[data-theme^="liquid-glass"][data-sidebar="open"] .note-workspace-bar.reader-note-row .reader-header-slot {
+  flex: 0 0 calc((100% + 128px) * var(--split-ratio, 0.52) - 4px);
+}
+
+.app[data-theme^="liquid-glass"][data-sidebar="closed"] .note-workspace-bar.reader-note-row .reader-header-slot {
+  flex: 0 0 max(180px, calc((100% + 378px) * var(--split-ratio, 0.52) - 254px));
 }
 
 .app[data-theme^="liquid-glass"] .topbar .sidebar-toggle {
@@ -197,9 +214,13 @@
 }
 
 .app[data-theme^="liquid-glass"] .pdf-doc-pill {
+  flex: 0 1 auto;
+  min-width: 72px;
+  max-width: 240px;
   height: 38px;
   padding: 0 14px;
   border-radius: 999px;
+  background-image: none;
   color: var(--text);
   overflow: visible;
 }
@@ -239,44 +260,225 @@
   color: var(--accent);
 }
 
-/* 笔记顶栏统一悬浮玻璃胶囊 */
-.app[data-theme^="liquid-glass"] .note-header-slot,
-.app[data-theme^="liquid-glass"] .note-workspace-bar.reader-note-row .note-header-slot {
+/* 统一 3-Zone 分岛式顶栏：左文档小岛 + 中间通透留白 + 右工具小岛 */
+.app[data-theme^="liquid-glass"] .epub-navigation {
   height: 38px;
-  min-width: 0;
-  padding: 3px 7px 3px 4px;
+  padding: 0;
+  gap: 10px;
+  justify-content: space-between;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  background-image: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.app[data-theme^="liquid-glass"] .epub-navigation .reader-tab-strip {
+  position: relative;
+  height: 38px;
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 72px;
+  max-width: 100%;
+  padding: 3px 4px;
   border-radius: 999px;
   border: 1px solid var(--glass-border);
   background: var(--liquid-glass-bg);
   backdrop-filter: var(--liquid-glass-blur);
   box-shadow: var(--glass-shadow);
+  display: inline-flex;
+  align-items: center;
+  overflow: visible;
+}
+
+.app[data-theme^="liquid-glass"] .epub-navigation .document-tab {
+  height: 30px;
+  flex: 0 1 auto;
+  min-width: 72px;
+  max-width: 220px;
+  border: 0 solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text);
+  overflow: hidden;
+}
+
+.app[data-theme^="liquid-glass"] .epub-navigation .document-tab[data-reader-tab="epub"].active,
+.app[data-theme^="liquid-glass"] .epub-navigation .document-tab[data-reader-tab="epub"].foreground-tab,
+.app[data-theme="liquid-glass-dark"] .epub-navigation .document-tab[data-reader-tab="epub"].active,
+.app[data-theme="liquid-glass-dark"] .epub-navigation .document-tab[data-reader-tab="epub"].foreground-tab {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--text);
+  font-weight: 580;
+}
+
+.app[data-theme^="liquid-glass"] .epub-navigation .document-tab > button:first-child {
+  padding: 0 8px;
+  height: 30px;
+}
+
+.app[data-theme^="liquid-glass"] .epub-navigation .document-tab > button:last-child {
+  width: 22px;
+  height: 22px;
+  margin-right: 3px;
+  padding: 0;
+  border-radius: 999px;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+
+.app[data-theme^="liquid-glass"] .epub-navigation .document-tab.foreground-tab > [role="tab"]::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  flex: none;
+}
+
+.app[data-theme^="liquid-glass"] .epub-header-actions {
+  position: relative;
+  height: 38px;
+  padding: 3px 5px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+.app[data-theme^="liquid-glass"] .epub-header-actions button {
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0;
+  border-radius: 999px;
+  color: var(--text-muted);
+}
+
+.app[data-theme^="liquid-glass"] .epub-header-actions button:hover:not(:disabled) {
+  background: var(--pill-hover);
+  color: var(--text);
+}
+
+.app[data-theme^="liquid-glass"] .epub-header-actions button.active,
+.app[data-theme^="liquid-glass"] .epub-header-actions button[aria-expanded="true"] {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+}
+
+.app[data-theme^="liquid-glass"] .note-header-slot,
+.app[data-theme^="liquid-glass"] .note-workspace-bar.reader-note-row .note-header-slot,
+.app[data-theme^="liquid-glass"] .note-workspace-bar.with-epub .note-header-slot {
+  height: 38px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-left: 0;
+  border-radius: 0;
+  background: transparent;
+  background-image: none;
+  backdrop-filter: none;
+  box-shadow: none;
   display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: space-between;
+  gap: 10px;
+  overflow: visible;
+}
+
+.app[data-theme^="liquid-glass"] .note-doc-island {
+  position: relative;
+  height: 38px;
+  min-width: 72px;
+  max-width: 100%;
+  flex: 0 1 auto;
+  padding: 3px 4px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  background: var(--liquid-glass-bg);
+  backdrop-filter: var(--liquid-glass-blur);
+  box-shadow: var(--glass-shadow);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  overflow: visible;
+}
+
+.app[data-theme^="liquid-glass"] .note-controls-slot {
+  position: relative;
+  flex: none;
+  min-width: 0;
+  max-width: 100%;
+  height: 38px;
+  padding: 3px 5px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  background: var(--liquid-glass-bg);
+  backdrop-filter: var(--liquid-glass-blur);
+  box-shadow: var(--glass-shadow);
+  display: inline-flex;
+  align-items: center;
+  overflow: visible;
+}
+
+.app[data-theme^="liquid-glass"] .note-controls-slot > [data-note-controls] {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
 }
 
 .app[data-theme^="liquid-glass"] .markdown-workspace-head.compact-note-controls {
   background: transparent !important;
   border: 0 !important;
   box-shadow: none !important;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 2px;
+  gap: 4px;
 }
 
 .app[data-theme^="liquid-glass"] .note-workspace-bar .document-tab-strip {
+  position: relative;
+  z-index: 1;
   height: 30px;
   flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.app[data-theme^="liquid-glass"] .note-tab-cluster {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: visible;
 }
 
 .app[data-theme^="liquid-glass"] .note-tab-add-slot {
+  position: relative;
+  z-index: 1;
   flex: none;
   display: inline-flex;
   align-items: center;
 }
 
-.app[data-theme^="liquid-glass"] .note-header-spacer {
-  flex: 1 1 0;
-  min-width: 4px;
+.app[data-theme^="liquid-glass"] .note-header-spacer,
+.app[data-theme^="liquid-glass"] .epub-header-spacer,
+.app[data-theme^="liquid-glass"] .pdf-top-bar .toolbar-spacer {
+  flex: 1 1 8px;
+  min-width: 0;
+  height: 100%;
+  background: transparent;
 }
 
 .app[data-theme^="liquid-glass"] .note-controls-divider {
@@ -289,6 +491,10 @@
 
 .app[data-theme^="liquid-glass"] .note-workspace-bar .document-tab {
   height: 30px;
+  min-width: 72px;
+  max-width: 210px;
+  flex: 0 1 auto;
+  overflow: hidden;
   border: 0 solid transparent;
   border-radius: 999px;
   background: transparent;
@@ -296,23 +502,61 @@
   transition: background-color var(--motion-feedback) var(--motion-ease-enter), color var(--motion-feedback) var(--motion-ease-enter);
 }
 
-.app[data-theme^="liquid-glass"] .note-workspace-bar .document-tab:hover {
+.app[data-theme^="liquid-glass"] .note-doc-island[data-single-tab="true"] .document-tab {
+  max-width: 240px;
+  color: var(--text);
+  font-weight: 580;
+}
+
+.app[data-theme^="liquid-glass"] .note-workspace-bar .document-tab > button:first-child {
+  padding: 0 8px;
+  height: 30px;
+}
+
+.app[data-theme^="liquid-glass"] .note-workspace-bar .document-tab > button:last-child {
+  width: 22px;
+  height: 22px;
+  margin-right: 3px;
+  padding: 0;
+  border-radius: 999px;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+
+.app[data-theme^="liquid-glass"] .note-doc-island:not([data-single-tab="true"]) .document-tab:hover {
   background: var(--pill-hover);
   color: var(--text);
 }
 
-.app[data-theme^="liquid-glass"] .note-workspace-bar .document-tab.active,
-.app[data-theme^="liquid-glass"] .note-workspace-bar .document-tab.foreground-tab {
+.app[data-theme^="liquid-glass"] .note-doc-island[data-single-tab="true"] .document-tab > button:last-child:hover {
+  background: var(--pill-hover);
+  color: var(--accent);
+}
+
+.app[data-theme^="liquid-glass"] .note-doc-island:not([data-single-tab="true"]) .document-tab.active,
+.app[data-theme^="liquid-glass"] .note-doc-island:not([data-single-tab="true"]) .document-tab.foreground-tab {
   background: rgba(255, 255, 255, 0.88);
   color: var(--text);
   font-weight: 600;
   box-shadow: inset 0 0 0 1px rgba(18, 28, 48, 0.08), 0 1px 4px rgba(18, 28, 48, 0.08);
 }
 
-.app[data-theme="liquid-glass-dark"] .note-workspace-bar .document-tab.active,
-.app[data-theme="liquid-glass-dark"] .note-workspace-bar .document-tab.foreground-tab {
-  background: rgba(44, 52, 70, 0.9);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 1px 5px rgba(0, 0, 0, 0.3);
+.app[data-theme="liquid-glass-dark"] .note-doc-island:not([data-single-tab="true"]) .document-tab.active,
+.app[data-theme="liquid-glass-dark"] .note-doc-island:not([data-single-tab="true"]) .document-tab.foreground-tab {
+  background: rgba(44, 52, 70, 0.90);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16), 0 1px 5px rgba(0, 0, 0, 0.30);
+}
+
+.app[data-theme^="liquid-glass"] .note-doc-island[data-single-tab="true"] .document-tab.active,
+.app[data-theme^="liquid-glass"] .note-doc-island[data-single-tab="true"] .document-tab.foreground-tab,
+.app[data-theme="liquid-glass-dark"] .note-doc-island[data-single-tab="true"] .document-tab.active,
+.app[data-theme="liquid-glass-dark"] .note-doc-island[data-single-tab="true"] .document-tab.foreground-tab {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--text);
+  font-weight: 580;
 }
 
 .app[data-theme^="liquid-glass"] .note-workspace-bar .document-tab.foreground-tab > [role="tab"]::before {
@@ -354,10 +598,19 @@
   height: 30px;
   min-height: 30px;
   width: 30px;
+  min-width: 30px;
+  padding: 0;
   border-radius: 999px;
 }
 
-.app[data-theme^="liquid-glass"] .note-workspace-bar .workspace-icon-action.active {
+.app[data-theme^="liquid-glass"] .note-workspace-bar .workspace-icon-action:hover:not(:disabled) {
+  background: var(--pill-hover);
+  color: var(--text);
+}
+
+.app[data-theme^="liquid-glass"] .note-workspace-bar .workspace-icon-action.active,
+.app[data-theme^="liquid-glass"] .note-workspace-bar .workspace-icon-action[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
   color: var(--accent);
 }
 
@@ -380,6 +633,136 @@
   }
 }
 
+@container note-topbar (max-width: 480px) {
+  .app[data-theme^="liquid-glass"] .note-header-slot,
+  .app[data-theme^="liquid-glass"] .note-workspace-bar.reader-note-row .note-header-slot,
+  .app[data-theme^="liquid-glass"] .note-workspace-bar.with-epub .note-header-slot {
+    gap: 5px;
+    padding: 0;
+  }
+  .app[data-theme^="liquid-glass"] .note-doc-island {
+    padding: 3px 4px;
+    gap: 2px;
+  }
+  .app[data-theme^="liquid-glass"] .note-controls-slot {
+    padding: 3px 4px;
+  }
+  .app[data-theme^="liquid-glass"] .note-workspace-bar .document-tab-strip {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .app[data-theme^="liquid-glass"] .note-workspace-bar .document-tab {
+    min-width: 68px;
+    max-width: 170px;
+  }
+  .app[data-theme^="liquid-glass"] .note-workspace-bar .document-tab > button:first-child {
+    padding: 0 6px;
+    gap: 4px;
+  }
+  .app[data-theme^="liquid-glass"] .note-workspace-bar .document-tab > button:last-child {
+    width: 20px;
+    height: 20px;
+    margin-right: 2px;
+  }
+  .app[data-theme^="liquid-glass"] .note-header-spacer {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .app[data-theme^="liquid-glass"] .note-controls-divider {
+    display: none;
+  }
+  .app[data-theme^="liquid-glass"] .note-workspace-bar .compact-note-controls {
+    gap: 2px;
+  }
+  .app[data-theme^="liquid-glass"] .note-workspace-bar .compact-note-controls .markdown-save-state {
+    width: 24px;
+    min-width: 24px;
+    padding: 0;
+    justify-content: center;
+  }
+  .app[data-theme^="liquid-glass"] .note-workspace-bar .compact-note-controls .markdown-save-state span {
+    display: none;
+  }
+  .app[data-theme^="liquid-glass"] .note-workspace-bar .compact-note-controls .markdown-workspace-actions {
+    gap: 1px;
+  }
+  .app[data-theme^="liquid-glass"] .note-workspace-bar .compact-note-controls .workspace-icon-action {
+    width: 26px;
+    min-width: 26px;
+    height: 26px;
+    min-height: 26px;
+  }
+  .app[data-theme^="liquid-glass"] .note-workspace-bar .compact-note-controls .workspace-mode-switch.lg-mode-switch {
+    height: 28px;
+    padding: 2px;
+    gap: 1px;
+  }
+  .app[data-theme^="liquid-glass"] .note-workspace-bar .compact-note-controls .workspace-mode-switch.lg-mode-switch [role="radio"] {
+    width: 26px;
+    min-width: 26px;
+    height: 24px;
+    min-height: 24px;
+  }
+}
+
+@container note-topbar (max-width: 340px) {
+  .app[data-theme^="liquid-glass"] .note-header-slot,
+  .app[data-theme^="liquid-glass"] .note-workspace-bar.reader-note-row .note-header-slot,
+  .app[data-theme^="liquid-glass"] .note-workspace-bar.with-epub .note-header-slot {
+    gap: 3px;
+    padding: 0;
+  }
+  .app[data-theme^="liquid-glass"] .note-doc-island {
+    min-width: 56px;
+    padding: 3px;
+  }
+  .app[data-theme^="liquid-glass"] .note-controls-slot {
+    padding: 3px;
+  }
+  .app[data-theme^="liquid-glass"] .note-workspace-bar .document-tab-strip {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .app[data-theme^="liquid-glass"] .note-workspace-bar .document-tab {
+    min-width: 52px;
+    max-width: 140px;
+  }
+  .app[data-theme^="liquid-glass"] .note-workspace-bar .document-tab > button:first-child {
+    padding: 0 5px;
+    gap: 3px;
+  }
+  .app[data-theme^="liquid-glass"] .note-workspace-bar .document-tab > button:last-child {
+    width: 18px;
+    height: 18px;
+    margin-right: 2px;
+  }
+  .app[data-theme^="liquid-glass"] .note-tab-add-slot .workspace-icon-action,
+  .app[data-theme^="liquid-glass"] .note-workspace-bar .compact-note-controls .workspace-icon-action {
+    width: 23px;
+    min-width: 23px;
+    height: 24px;
+    min-height: 24px;
+  }
+  .app[data-theme^="liquid-glass"] .note-tab-add-slot .workspace-icon-action svg,
+  .app[data-theme^="liquid-glass"] .note-workspace-bar .compact-note-controls .workspace-icon-action svg {
+    width: 14px;
+    height: 14px;
+  }
+  .app[data-theme^="liquid-glass"] .note-workspace-bar .compact-note-controls .markdown-save-state.state-已保存 {
+    display: none;
+  }
+  .app[data-theme^="liquid-glass"] .note-workspace-bar .compact-note-controls .workspace-mode-switch.lg-mode-switch {
+    height: 26px;
+    padding: 2px;
+  }
+  .app[data-theme^="liquid-glass"] .note-workspace-bar .compact-note-controls .workspace-mode-switch.lg-mode-switch [role="radio"] {
+    width: 23px;
+    min-width: 23px;
+    height: 22px;
+    min-height: 22px;
+  }
+}
+
 /* ============================================================================
    2. 主体区与侧栏：全高铺满窗口，滚动内容从悬浮玻璃后滑过
    ============================================================================ */
@@ -388,8 +771,8 @@
   flex: 1;
   min-height: 0;
   height: 100%;
-  padding: 12px 16px 14px 16px;
-  gap: 12px;
+  padding: 0;
+  gap: 0;
   overflow: visible;
   background: transparent;
 }
@@ -399,12 +782,33 @@
 }
 
 .app[data-theme^="liquid-glass"] .body > .sidebar {
-  width: calc(var(--topbar-cap-w) + 20px);
-  margin: -12px -10px -14px -10px;
-  padding: 62px 10px 0 10px;
+  position: relative;
+  isolation: isolate;
+  width: var(--app-sidebar-width);
+  margin: 0;
+  height: 100%;
+  padding: 62px 14px 62px 14px;
   gap: 9px;
   border: 0 !important;
   background: transparent;
+}
+
+.app[data-theme^="liquid-glass"] .body > .sidebar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(242, 247, 255, 0.72) 0%, rgba(238, 244, 253, 0.64) 100%);
+  backdrop-filter: blur(26px) saturate(1.45);
+  border-right: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.45);
+}
+
+.app[data-theme="liquid-glass-dark"] .body > .sidebar::before {
+  background: linear-gradient(180deg, rgba(16, 21, 32, 0.78) 0%, rgba(13, 17, 26, 0.72) 100%);
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.06);
 }
 
 .app[data-theme^="liquid-glass"] .search {
@@ -415,6 +819,33 @@
   border: 1px solid var(--glass-border);
   background: var(--liquid-glass-bg);
   box-shadow: var(--glass-shadow);
+}
+
+.app[data-theme^="liquid-glass"] .search-scope-switch {
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--pill-hover);
+}
+
+.app[data-theme^="liquid-glass"] .search-scope-switch button {
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+
+.app[data-theme^="liquid-glass"] .search-scope-switch button.active {
+  background: var(--mode-pill-active-bg);
+  color: var(--accent);
+  box-shadow: 0 1px 3px rgba(18, 28, 48, 0.12);
+}
+
+.app[data-theme^="liquid-glass"] .section-inline-action {
+  border-radius: 999px;
+  color: var(--text-faint);
+}
+
+.app[data-theme^="liquid-glass"] .section-inline-action:hover {
+  background: var(--pill-hover) !important;
+  color: var(--accent) !important;
 }
 
 .app[data-theme^="liquid-glass"] .folder-switcher {
@@ -458,11 +889,125 @@
   padding: 0 9px;
 }
 
+.app[data-theme^="liquid-glass"] .folder-crumbs button {
+  border-radius: var(--row-radius);
+  padding: 2px 6px;
+}
+
+.app[data-theme^="liquid-glass"] .folder-crumbs button:hover {
+  background: var(--pill-hover);
+}
+
+@keyframes lg-popover-content-enter {
+  from {
+    opacity: 0;
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+
+@keyframes lg-folder-switch-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.app[data-theme^="liquid-glass"] {
+  /* 共享弹层玻璃表面：设置、字体下拉、文件夹切换共用，不让背后文字透出 */
+  --lg-pop-bg: color-mix(in srgb, var(--surface) 97%, transparent);
+  --lg-pop-border: color-mix(in srgb, var(--line-strong) 40%, transparent);
+  --lg-pop-shadow: 0 18px 46px rgba(14, 22, 42, 0.18), 0 2px 8px rgba(14, 22, 42, 0.08);
+  --lg-pop-blur: blur(28px) saturate(1.4);
+}
+
+.app[data-theme="liquid-glass-dark"] {
+  --lg-pop-bg: color-mix(in srgb, var(--surface) 97%, transparent);
+  --lg-pop-border: rgba(255, 255, 255, 0.14);
+  --lg-pop-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), 0 2px 10px rgba(0, 0, 0, 0.3);
+}
+
+.app[data-theme^="liquid-glass"] .folder-switcher-popover {
+  padding: 10px;
+  border-radius: var(--card-radius);
+  border: 1px solid var(--lg-pop-border);
+  background: var(--lg-pop-bg);
+  backdrop-filter: var(--lg-pop-blur);
+  box-shadow: var(--lg-pop-shadow);
+}
+
+.app[data-theme="liquid-glass-dark"] .folder-switcher-popover {
+  border-color: var(--lg-pop-border);
+  background: var(--lg-pop-bg);
+  box-shadow: var(--lg-pop-shadow);
+}
+
+.app[data-theme^="liquid-glass"][data-motion="full"] .folder-switcher-popover[aria-hidden="false"] .ws-pop-content {
+  animation: lg-popover-content-enter var(--motion-find-enter) var(--motion-ease-enter) both;
+}
+
+.app[data-theme^="liquid-glass"] .ws-pop-row {
+  border-radius: 12px;
+  background: transparent;
+}
+
+.app[data-theme^="liquid-glass"] .ws-pop-row:hover,
+.app[data-theme^="liquid-glass"] .ws-pop-row.active {
+  background: transparent;
+}
+
+.app[data-theme^="liquid-glass"] .ws-pop-active-pill {
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  border: 1px solid color-mix(in srgb, var(--line-strong) 28%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    0 4px 12px rgba(14, 22, 42, 0.08);
+  backdrop-filter: blur(8px);
+  will-change: transform, height;
+}
+
+.app[data-theme="liquid-glass-dark"] .ws-pop-active-pill {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 4px 14px rgba(0, 0, 0, 0.28);
+}
+
+.app[data-theme^="liquid-glass"] .ws-pop-row[data-highlighted="true"] .ws-pop-title {
+  color: var(--text);
+}
+
+.app[data-theme^="liquid-glass"] .ws-pop-row.active .ws-pop-select,
+.app[data-theme^="liquid-glass"] .ws-pop-row.active .ws-pop-icon {
+  color: var(--accent);
+}
+
 .app[data-theme^="liquid-glass"] .file-list {
   margin: 0 -8px;
-  padding: 4px 8px 64px;
+  padding: 4px 8px 14px;
   gap: 4px;
   scrollbar-width: auto;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0px, #000 8px, #000 calc(100% - 14px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0px, #000 8px, #000 calc(100% - 14px), transparent 100%);
+}
+
+.app[data-theme^="liquid-glass"][data-motion="full"] .file-list[data-folder-motion="switch"] .file-row:not(.inline-entry-row) {
+  animation: lg-folder-switch-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: var(--folder-row-delay, 0ms);
+}
+
+.app[data-theme^="liquid-glass"][data-motion="full"] .file-list[data-folder-motion="switch"] .file-row:not(.inline-entry-row) > :is(.file-name, .file-icon, .folder-enter),
+.app[data-theme^="liquid-glass"][data-motion="full"] .file-list[data-folder-motion="switch"] .file-row:not(.inline-entry-row) > .folder-icon > svg {
+  animation: none;
 }
 
 .app[data-theme^="liquid-glass"] .file-row {
@@ -470,7 +1015,7 @@
   padding: 6px 12px;
   border-radius: 999px;
   border: 1px solid transparent;
-  transition: background-color var(--motion-feedback) var(--motion-ease-enter), border-color var(--motion-feedback) var(--motion-ease-enter), box-shadow var(--motion-feedback) var(--motion-ease-enter);
+  transition: background-color var(--motion-feedback) var(--motion-ease-enter), border-color var(--motion-feedback) var(--motion-ease-enter), box-shadow var(--motion-feedback) var(--motion-ease-enter), color var(--motion-feedback) var(--motion-ease-enter);
 }
 
 .app[data-theme^="liquid-glass"] .file-row:hover {
@@ -478,57 +1023,133 @@
 }
 
 .app[data-theme^="liquid-glass"] .file-row.selected {
-  background: var(--glass-bg-strong);
+  background: color-mix(in srgb, var(--glass-bg-strong) 84%, transparent);
   border-color: var(--glass-border);
-  box-shadow: var(--glass-shadow);
+  box-shadow: 0 4px 14px rgba(18, 28, 48, 0.08);
   color: var(--text);
   font-weight: 580;
 }
 
-.app[data-theme^="liquid-glass"] :is(.file-icon, .folder-icon) {
-  height: 22px;
-  min-width: 34px;
-  padding: 0 7px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 680;
+.app[data-theme="liquid-glass-dark"] .file-row.selected {
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.34);
 }
 
-.app[data-theme^="liquid-glass"] .file-icon.epub {
-  min-width: 44px;
+.app[data-theme^="liquid-glass"] .file-row.selected[data-pane-focus="companion"] {
+  background: color-mix(in srgb, var(--liquid-glass-bg) 52%, transparent);
+  border-color: color-mix(in srgb, var(--glass-border) 55%, transparent);
+  box-shadow: none;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.app[data-theme^="liquid-glass"] .file-row[data-drop-state="allowed"] {
+  background: color-mix(in srgb, var(--accent) 14%, var(--glass-bg));
+  border-color: color-mix(in srgb, var(--accent) 72%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 52%, transparent);
+}
+
+.app[data-theme^="liquid-glass"] .file-drag-floating-card {
+  border-radius: 12px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg-strong);
+  box-shadow: var(--glass-shadow), 0 12px 28px rgba(10, 16, 30, 0.18);
+}
+
+.app[data-theme^="liquid-glass"] .folder-icon {
+  width: 36px;
+  min-width: 36px;
+  height: 24px;
+  padding: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-grid;
+  place-items: center;
+}
+
+.app[data-theme^="liquid-glass"] .file-icon {
+  width: 36px;
+  min-width: 36px;
+  height: 21px;
+  padding: 0 7px;
+  border-radius: 7px;
+  font-size: 10px;
+  font-weight: 640;
+  letter-spacing: 0.02em;
+  display: inline-grid;
+  place-items: center;
 }
 
 .app[data-theme^="liquid-glass"] .file-icon.md {
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
   color: var(--accent);
 }
 
+.app[data-theme^="liquid-glass"] .file-icon.pdf {
+  background: color-mix(in srgb, var(--pdf-icon-text) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pdf-icon-text) 20%, transparent);
+  color: var(--pdf-icon-text);
+}
+
+.app[data-theme^="liquid-glass"] .file-icon.epub {
+  width: auto;
+  min-width: 36px;
+  padding: 0 5px;
+  font-size: 9.5px;
+  letter-spacing: 0.01em;
+  background: color-mix(in srgb, var(--epub-icon-text) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--epub-icon-text) 20%, transparent);
+  color: var(--epub-icon-text);
+}
+
 /* ============================================================================
-   3. 阅读器与笔记主卡片：全高沉浸，顶底留出滚动缓冲以实现真玻璃穿过折射
+   3. 阅读器与笔记主卡片：顶部三者彻底拉齐，上下边缘柔光渐隐、滚动条避让窗控
    ============================================================================ */
 
 .app[data-theme^="liquid-glass"] .main,
 .app[data-theme^="liquid-glass"] .panes {
+  flex: 1;
+  height: 100%;
   min-width: 0;
   min-height: 0;
   overflow: visible;
-  background: transparent;
+  background: var(--surface);
 }
 
 .app[data-theme^="liquid-glass"] .pdf-pane {
   position: relative;
-  border-radius: var(--card-radius);
-  background: transparent;
+  border-radius: 0 !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  background: var(--surface-subtle);
+}
+
+.app[data-theme^="liquid-glass"] .pdf-canvas-wrap {
+  --pdf-fade-top: 54px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0px, #000 var(--pdf-fade-top), #000 calc(100% - 42px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0px, #000 var(--pdf-fade-top), #000 calc(100% - 42px), transparent 100%);
+}
+
+.app[data-theme^="liquid-glass"] .pdf-canvas-wrap[data-h-scroll="true"] {
+  -webkit-mask-image:
+    linear-gradient(to bottom, transparent 0px, #000 var(--pdf-fade-top), #000 calc(100% - 42px), transparent calc(100% - 10px), #000 calc(100% - 10px), #000 100%),
+    linear-gradient(to right, transparent 0px, #000 14px, #000 calc(100% - 26px), transparent calc(100% - 10px), #000 calc(100% - 10px), #000 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to bottom, transparent 0px, #000 var(--pdf-fade-top), #000 calc(100% - 42px), transparent calc(100% - 10px), #000 calc(100% - 10px), #000 100%),
+    linear-gradient(to right, transparent 0px, #000 14px, #000 calc(100% - 26px), transparent calc(100% - 10px), #000 calc(100% - 10px), #000 100%);
+  mask-composite: intersect;
 }
 
 .app[data-theme^="liquid-glass"] .continuous-pdf {
-  padding-top: 60px;
-  padding-bottom: 92px;
-  scroll-padding-top: 64px;
+  padding-top: 64px;
+  padding-bottom: 96px;
+  scroll-padding-top: 72px;
 }
 
 .app[data-theme^="liquid-glass"] .pdf-page-slot {
-  border-radius: 14px;
+  border-radius: var(--radius);
   background: transparent;
   box-shadow: none;
   margin: 0 auto 24px;
@@ -536,10 +1157,15 @@
 
 .app[data-theme^="liquid-glass"] .pdf-page-slot .canvas-holder,
 .app[data-theme^="liquid-glass"] .pdf-page-slot > .pdf-page-placeholder {
-  border-radius: 14px;
+  border-radius: var(--radius);
   overflow: hidden;
   border: 1px solid var(--card-border);
   box-shadow: var(--card-shadow);
+}
+
+/* 暗色模式下将纯黑 PDF 画布柔和融进深靛蓝卡片底色，保留墨迹可读性 */
+.app[data-theme="liquid-glass-dark"] .pdf-page-slot .canvas-holder canvas {
+  mix-blend-mode: lighten;
 }
 
 .app[data-theme^="liquid-glass"] .pdf-bottom-dock {
@@ -553,20 +1179,27 @@
   box-shadow: var(--coral-glow);
 }
 
+.app[data-theme^="liquid-glass"] .pdf-bottom-dock .page-control input {
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--glass-border) 75%, transparent);
+  background: color-mix(in srgb, var(--pill-hover) 78%, transparent);
+  color: var(--text);
+}
+
 .app[data-theme^="liquid-glass"] .note-group {
   --zuoren-outline-width: 186px;
   --zuoren-outline-gap: 18px;
-  border-radius: var(--card-radius);
-  border: 1px solid var(--card-border);
-  background: var(--card-bg);
-  box-shadow: var(--card-shadow);
+  border-radius: 0 !important;
+  border: 0 !important;
+  background: var(--surface);
+  box-shadow: none !important;
   overflow: hidden;
 }
 
 .app[data-theme^="liquid-glass"] .note-group:has(.note-body > .note-outline) {
-  border: 0;
-  background: transparent;
-  box-shadow: none;
+  border: 0 !important;
+  background: var(--surface);
+  box-shadow: none !important;
   overflow: visible;
 }
 
@@ -576,17 +1209,53 @@
 }
 
 .app[data-theme^="liquid-glass"] .note-group .note-body:has(> .note-outline) > :is(.note-content, .empty-state) {
-  border-radius: var(--card-radius);
-  border: 1px solid var(--card-border);
-  background: var(--card-bg);
-  box-shadow: var(--card-shadow);
+  border-radius: 0 !important;
+  border: 0 !important;
+  background: var(--surface);
+  box-shadow: none !important;
   overflow: hidden;
 }
 
+.app[data-theme^="liquid-glass"] .note-content {
+  position: relative;
+}
+
+.app[data-theme^="liquid-glass"] .note-content::before,
+.app[data-theme^="liquid-glass"] .note-content::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 12px;
+  z-index: 6;
+  pointer-events: none;
+}
+
+.app[data-theme^="liquid-glass"] .note-content::before {
+  top: 0;
+  height: 58px;
+  background: linear-gradient(
+    to bottom,
+    var(--surface) 0%,
+    color-mix(in srgb, var(--surface) 88%, transparent) 52%,
+    transparent 100%
+  );
+}
+
+.app[data-theme^="liquid-glass"] .note-content::after {
+  bottom: 0;
+  height: 54px;
+  background: linear-gradient(
+    to top,
+    var(--surface) 0%,
+    color-mix(in srgb, var(--surface) 82%, transparent) 48%,
+    transparent 100%
+  );
+}
+
 .app[data-theme^="liquid-glass"] .note-group .note-body :is(.cm-scroller, .markdown-preview) {
-  padding-top: 62px;
-  padding-bottom: 72px;
-  scroll-padding-top: 68px;
+  padding-top: 64px;
+  padding-bottom: 88px;
+  scroll-padding-top: 72px;
   background: transparent;
 }
 
@@ -599,15 +1268,41 @@
   background-color: transparent !important;
 }
 
-.app[data-theme^="liquid-glass"] .panes.note.dual-notes {
-  gap: 14px;
+.app[data-theme^="liquid-glass"] .markdown-source-editor .cm-md-heading {
+  border-bottom: 0;
+  text-decoration: none;
 }
 
-.app[data-theme^="liquid-glass"] .panes.dual-notes .note-group.active-group {
-  border-color: color-mix(in srgb, var(--accent) 36%, var(--card-border));
+.app[data-theme^="liquid-glass"] :is(.markdown-source-editor .cm-md-quote, .markdown-preview blockquote) {
+  background-color: transparent;
+}
+
+.app[data-theme^="liquid-glass"] :is(.markdown-source-editor .cm-md-code-first, .markdown-source-editor .cm-md-code-last, .cm-md-code-preview, .markdown-preview pre) {
+  border-radius: var(--row-radius);
+}
+
+.app[data-theme^="liquid-glass"] .panes.note.dual-notes {
+  gap: 0;
+}
+
+.app[data-theme^="liquid-glass"] .note-group + .note-group {
+  border-left: 0;
+}
+
+.app[data-theme^="liquid-glass"] .panes > .splitter::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  transform: translateX(-0.5px);
+  background: color-mix(in srgb, var(--line) 88%, transparent);
+  pointer-events: none;
 }
 
 .app[data-theme^="liquid-glass"] .note-foot {
+  z-index: 8;
   bottom: 14px;
   right: 16px;
   padding: 6px 14px;
@@ -624,54 +1319,59 @@
   color: rgba(237, 240, 245, 0.82);
 }
 
-.app[data-theme^="liquid-glass"] .file-context-menu {
-  padding: 8px;
-}
-
-.app[data-theme^="liquid-glass"] .file-context-menu button {
-  border-radius: 10px;
-}
-
-.app[data-theme^="liquid-glass"] [data-glass-host]:focus-visible {
-  outline: none;
-}
-
 .app[data-theme^="liquid-glass"] .note-pane:has(.note-body > .note-outline[aria-hidden="false"]) > .note-foot {
   right: calc(var(--zuoren-outline-width) + var(--zuoren-outline-gap) + 16px);
 }
 
-.app[data-theme^="liquid-glass"] :is(.note-outline, .pdf-outline) {
+.app[data-theme^="liquid-glass"] :is(.note-outline, .pdf-outline, .epub-outline) {
   width: var(--zuoren-outline-width, 186px);
-  border-left: 0;
-  background: transparent;
-  padding: 60px 2px 16px 2px;
+  border-left: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+  background: var(--surface);
+  padding: 60px 6px 16px 6px;
 }
 
-.app[data-theme^="liquid-glass"] .epub-outline {
-  border-left: 0;
-  background: transparent;
-  padding: 8px 2px 16px 2px;
+.app[data-theme^="liquid-glass"] :is(.note-outline, .pdf-outline, .epub-outline) .outline-title {
+  padding: 4px 6px 10px 8px;
+}
+
+.app[data-theme^="liquid-glass"] :is(.note-outline, .pdf-outline, .epub-outline) .outline-location-marker {
+  left: 6px;
+}
+
+.app[data-theme^="liquid-glass"] :is(.note-outline, .pdf-outline, .epub-outline) button {
+  border-radius: var(--row-radius);
+  transition: background-color var(--motion-feedback) var(--motion-ease-enter), color var(--motion-feedback) var(--motion-ease-enter);
+}
+
+.app[data-theme^="liquid-glass"] :is(.note-outline, .pdf-outline, .epub-outline) button:hover {
+  background: var(--pill-hover);
+  color: var(--text);
+}
+
+.app[data-theme^="liquid-glass"] :is(.note-outline, .pdf-outline, .epub-outline) button[aria-current="location"] {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
 }
 
 .app[data-theme^="liquid-glass"] :is(.note-outline.pdf-outline, .note-outline.epub-outline) {
   width: min(var(--zuoren-outline-width, 186px), 40%);
 }
 
-/* EPUB 沉浸纸面：与经典主题保持完全一致的视口尺寸（52px 顶距 + 12px 上边距），切换主题不触发重排或重置页码 */
+/* EPUB 全高贯通纸面；内壳保留 60px 顶距 + 9px 左右边距 + 20px 底距以保持与经典主题零像素差 */
 .app[data-theme^="liquid-glass"] .epub-pane {
   position: relative;
-  margin-top: 52px;
-  border-radius: var(--card-radius);
-  border: 1px solid var(--card-border);
+  margin-top: 0;
+  border-radius: 0 !important;
+  border: 0 !important;
   background: var(--surface);
-  box-shadow: var(--card-shadow);
+  box-shadow: none !important;
   overflow: hidden;
 }
 
 .app[data-theme^="liquid-glass"] .epub-pane:has(.epub-outline) {
-  border: 0;
-  background: transparent;
-  box-shadow: none;
+  border: 0 !important;
+  background: var(--surface);
+  box-shadow: none !important;
   overflow: visible;
 }
 
@@ -680,14 +1380,26 @@
 }
 
 .app[data-theme^="liquid-glass"] .epub-reader-shell {
-  padding: 0;
+  padding: 60px 9px 20px 9px;
   background: var(--surface);
 }
 
+.app[data-theme^="liquid-glass"][data-sidebar="closed"] .epub-reader-shell {
+  padding-inline: 17px;
+}
+
+.app[data-theme^="liquid-glass"] .panes.split .epub-reader-shell {
+  padding-inline: calc(1px + 8px * var(--split-ratio, 0.52));
+}
+
+.app[data-theme^="liquid-glass"][data-sidebar="closed"] .panes.split .epub-reader-shell {
+  padding-inline: calc(1px + 16px * var(--split-ratio, 0.52));
+}
+
 .app[data-theme^="liquid-glass"] .epub-pane:has(.epub-outline) .epub-reader-shell {
-  border-radius: var(--card-radius);
-  border: 1px solid var(--card-border);
-  box-shadow: var(--card-shadow);
+  border-radius: 0 !important;
+  border: 0 !important;
+  box-shadow: none !important;
   overflow: hidden;
 }
 
@@ -698,19 +1410,73 @@
   z-index: 12;
   width: fit-content;
   max-width: calc(100% - 32px);
+  max-height: none;
+  border-top: 0;
   border: 1px solid var(--glass-border);
   border-radius: 999px;
   background: var(--liquid-glass-bg);
   backdrop-filter: var(--liquid-glass-blur);
   box-shadow: var(--glass-shadow);
+  transition: left var(--motion-drawer-enter) var(--motion-ease-drawer), max-width var(--motion-drawer-enter) var(--motion-ease-drawer), border-radius var(--motion-find-enter) var(--motion-ease-drawer), background-color var(--motion-find-enter) var(--motion-ease-drawer), box-shadow var(--motion-find-enter) var(--motion-ease-drawer);
 }
 
 .app[data-theme^="liquid-glass"][data-sidebar="closed"] .epub-annotation-panel {
   left: 58px;
+  max-width: calc(100% - 74px);
+}
+
+.app[data-theme^="liquid-glass"] .epub-annotation-toggle {
+  position: relative;
+  z-index: 1;
+  width: auto;
+  min-height: 28px;
+  padding: 5px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 560;
+  text-align: center;
+  cursor: pointer;
+}
+
+.app[data-theme^="liquid-glass"] .epub-annotation-toggle:hover {
+  color: var(--text);
+}
+
+.app[data-theme^="liquid-glass"] .epub-annotation-panel:has(.epub-annotation-list) {
+  right: 16px;
+  width: auto;
+  max-height: min(230px, 46%);
+  border-radius: var(--card-radius);
+  background: var(--glass-bg-strong);
+  box-shadow: var(--glass-shadow), 0 12px 30px rgba(10, 16, 30, 0.16);
+}
+
+.app[data-theme^="liquid-glass"] .epub-annotation-panel:has(.epub-annotation-list) .epub-annotation-toggle {
+  width: 100%;
+  padding: 7px 14px 5px;
+  border-radius: 0;
+  border-bottom: 1px solid var(--card-border);
+  text-align: left;
+  font-weight: 640;
+  color: var(--text);
+}
+
+.app[data-theme^="liquid-glass"] .epub-annotation-panel:has(.epub-annotation-list) .epub-annotation-list {
+  position: relative;
+  z-index: 1;
+  max-height: 176px;
+  padding: 6px 12px 10px;
+}
+
+.app[data-theme^="liquid-glass"] :is(.epub-selection-actions button, .epub-annotation-item button) {
+  border-radius: 999px;
 }
 
 /* ============================================================================
-   4. 设置浮层、真玻璃滑块/开关、搜索条、弹窗、右键菜单与提示条
+   4. 设置浮层、真玻璃滑块/开关、搜索条、弹窗、右键菜单与统一二级控件
    ============================================================================ */
 
 .app[data-theme^="liquid-glass"] .floating-settings {
@@ -720,10 +1486,10 @@
 }
 
 .app[data-theme^="liquid-glass"] .floating-settings > .quiet-action {
-  width: 34px;
-  height: 34px;
-  min-width: 34px;
-  min-height: 34px;
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  min-height: 38px;
   padding: 0;
   border-radius: 999px;
   color: var(--text-muted);
@@ -734,34 +1500,178 @@
   bottom: calc(100% + 10px);
   top: auto;
   right: auto;
-  width: 316px;
+  width: min(302px, calc(100vw - 32px));
   max-height: none;
   overflow: visible;
-  padding: 14px 15px;
+  padding: 0;
+  border-radius: var(--card-radius);
+  border: 1px solid var(--lg-pop-border);
+  background: var(--lg-pop-bg);
+  backdrop-filter: var(--lg-pop-blur);
+  box-shadow: var(--lg-pop-shadow);
+}
+
+.app[data-theme="liquid-glass-dark"] .floating-settings .settings-popover {
+  border-color: var(--lg-pop-border);
+  background: var(--lg-pop-bg);
+  box-shadow: var(--lg-pop-shadow);
+}
+
+.app[data-theme^="liquid-glass"] .settings-popover-body {
+  position: relative;
+  z-index: 1;
+  max-height: calc(100vh - 96px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: auto;
+  padding: 12px 12px 13px;
+  display: flex;
+  flex-direction: column;
   gap: 8px;
-  border-radius: 22px;
-  border: 1px solid var(--glass-border);
-  background: var(--glass-bg-strong);
-  box-shadow: var(--glass-shadow), 0 18px 46px rgba(10, 16, 30, 0.18);
+}
+
+.app[data-theme^="liquid-glass"][data-motion="full"] .settings-popover[aria-hidden="false"] .settings-popover-body {
+  animation: lg-popover-content-enter var(--motion-find-enter) var(--motion-ease-enter) both;
+}
+
+.app[data-theme^="liquid-glass"] .settings-popover-body::-webkit-scrollbar {
+  width: 6px;
+  height: 0;
+}
+
+.app[data-theme^="liquid-glass"] .settings-popover-body::-webkit-scrollbar-track {
+  background: transparent;
+  margin-block: 12px;
+}
+
+.app[data-theme^="liquid-glass"] .settings-popover-body::-webkit-scrollbar-thumb {
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text-faint) 32%, transparent) padding-box;
+}
+
+.app[data-theme^="liquid-glass"] .settings-popover-body::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--text-faint) 52%, transparent) padding-box;
+}
+
+.app[data-theme^="liquid-glass"] .lg-settings-card {
+  border-radius: 16px;
+  padding: 11px 12px;
+  border: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+  background: color-mix(in srgb, var(--surface) 44%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+
+.app[data-theme="liquid-glass-dark"] .lg-settings-card {
+  border-color: rgba(255, 255, 255, 0.10);
+  background: rgba(255, 255, 255, 0.045);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.app[data-theme^="liquid-glass"] .lg-settings-card .settings-section-title {
+  margin: 0 2px 7px;
+}
+
+.app[data-theme^="liquid-glass"] .lg-settings-card .note-font-control {
+  margin-top: 10px;
+  padding: 10px 0 0;
+  border-top: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+}
+
+.app[data-theme^="liquid-glass"] .lg-settings-card-fullscreen {
+  padding: 0;
+  overflow: hidden;
+}
+
+/* 全屏阅读一行与下方折叠项同款：同字号、同行高、同左右内边距 */
+.app[data-theme^="liquid-glass"] .lg-settings-card-fullscreen .settings-row {
+  min-height: 36px;
+  padding: 8px 12px;
+  border-radius: 0;
+  font-size: 12px;
+  font-weight: 620;
+}
+
+.app[data-theme^="liquid-glass"] .lg-settings-card-fullscreen .settings-row small {
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.app[data-theme^="liquid-glass"] .lg-settings-card .settings-row {
+  padding: 7px 8px;
+  border-radius: 11px;
+}
+
+.app[data-theme^="liquid-glass"] .lg-settings-card .settings-row:hover {
+  background: var(--pill-hover);
 }
 
 .app[data-theme^="liquid-glass"] .settings-popover .theme-options {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
 }
 
 .app[data-theme^="liquid-glass"] .settings-popover .theme-options button {
-  border-radius: 12px;
+  padding: 6px 2px;
+  border-radius: var(--radius);
+  border: 1px solid var(--glass-border);
+  background: color-mix(in srgb, var(--liquid-glass-bg) 74%, transparent) !important;
+  color: var(--text-muted) !important;
+}
+
+.app[data-theme^="liquid-glass"] .settings-popover .theme-options button:hover {
+  background: var(--pill-hover) !important;
+  border-color: color-mix(in srgb, var(--line-strong) 70%, var(--glass-border));
+  color: var(--text) !important;
+}
+
+.app[data-theme^="liquid-glass"] .settings-popover .theme-options button.active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--liquid-glass-bg)) !important;
+  color: var(--accent) !important;
+  font-weight: 650;
+}
+
+.app[data-theme^="liquid-glass"] .settings-follow-system {
+  border-radius: var(--radius);
+  border: 1px solid var(--glass-border);
+  background: color-mix(in srgb, var(--liquid-glass-bg) 74%, transparent);
   color: var(--text);
 }
 
-.app[data-theme="liquid-glass-dark"] .settings-popover :is(.settings-row, .settings-shortcuts summary, .settings-about summary, .shortcut-row dt) {
-  color: var(--text);
+.app[data-theme^="liquid-glass"] .settings-follow-system:hover {
+  background: var(--pill-hover);
 }
 
-.app[data-theme="liquid-glass-dark"] .settings-popover :is(.settings-row small, .reset-reading-size, .about-version) {
+.app[data-theme^="liquid-glass"] .settings-follow-system.active {
+  border-color: color-mix(in srgb, var(--accent) 62%, var(--glass-border));
+  background: color-mix(in srgb, var(--accent) 14%, var(--liquid-glass-bg));
+  color: var(--accent);
+}
+
+.app[data-theme^="liquid-glass"] .settings-system-pair {
+  border-radius: var(--radius);
+  border: 1px solid var(--glass-border);
+  background: color-mix(in srgb, var(--liquid-glass-bg) 62%, transparent);
+}
+
+.app[data-theme^="liquid-glass"] .system-pair-options button {
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--glass-border) 82%, transparent);
+  background: color-mix(in srgb, var(--liquid-glass-bg) 76%, transparent);
   color: var(--text-muted);
+}
+
+.app[data-theme^="liquid-glass"] .system-pair-options button:hover {
+  background: var(--pill-hover);
+  border-color: color-mix(in srgb, var(--line-strong) 70%, var(--glass-border));
+  color: var(--text);
+}
+
+.app[data-theme^="liquid-glass"] .system-pair-options button.active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, var(--liquid-glass-bg));
+  color: var(--accent);
+  font-weight: 650;
 }
 
 .app[data-theme^="liquid-glass"] .font-size-control {
@@ -769,34 +1679,344 @@
 }
 
 .app[data-theme^="liquid-glass"] .font-size-control button {
-  border-radius: 10px;
+  border-radius: var(--radius);
+  border: 1px solid var(--glass-border);
+  background: color-mix(in srgb, var(--liquid-glass-bg) 76%, transparent);
+  color: var(--text-muted);
 }
 
-.app[data-theme^="liquid-glass"] .lg-motion-switches {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.app[data-theme^="liquid-glass"] .lg-switch-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 2px 0;
-}
-
-.app[data-theme^="liquid-glass"] .lg-switch-row > div {
-  width: 100%;
-  justify-content: space-between;
-}
-
-.app[data-theme^="liquid-glass"] .lg-switch-row label {
+.app[data-theme^="liquid-glass"] .font-size-control button:hover:not(:disabled) {
+  background: var(--pill-hover);
   color: var(--text);
 }
 
+.app[data-theme^="liquid-glass"] .reset-reading-size {
+  border-top: 0;
+  border: 1px solid color-mix(in srgb, var(--glass-border) 72%, transparent);
+  border-radius: var(--radius) !important;
+  background: color-mix(in srgb, var(--pill-hover) 58%, transparent);
+}
+
+.app[data-theme^="liquid-glass"] .reset-reading-size:hover:not(:disabled) {
+  background: var(--pill-hover);
+  color: var(--text) !important;
+}
+
+/* 恢复默认：与 A−/A＋ 同底同边同字号；禁用时文字仍保持 3:1 以上对比度 */
+.app[data-theme^="liquid-glass"] .reset-reading-size {
+  min-height: 30px;
+  background: color-mix(in srgb, var(--liquid-glass-bg) 76%, transparent);
+  border-color: var(--glass-border);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.app[data-theme^="liquid-glass"] .reset-reading-size:disabled {
+  color: var(--text-muted) !important;
+  opacity: 1;
+}
+
+/* 左下角设置圆钮：与顶栏圆形图标同尺寸 */
+.app[data-theme^="liquid-glass"] .settings-heading strong {
+  color: var(--text);
+}
+
+.app[data-theme^="liquid-glass"] .lg-settings-card .settings-section-title {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0;
+}
+
+/* Windows 式关闭键悬停红底（仅液态玻璃主题；经典主题按既有约定只换图标色） */
+.app[data-theme^="liquid-glass"] .topbar .window-controls.lg-window-controls button:not(.window-close):hover {
+  background: var(--pill-hover) !important;
+  color: var(--text) !important;
+}
+.app[data-theme^="liquid-glass"] .topbar .window-controls button.window-close:is(:hover, :active) {
+  background: #c42b1c !important;
+  color: #fff !important;
+}
+
+/* PDF 页码小标签在对照布局会孤零零漂在标题栏下方，像“漏出来的 1”；页码已在底部工具条显示 */
+.app[data-theme^="liquid-glass"] .pdf-page-label {
+  display: none;
+}
+
+/* 双栏笔记标签：保证最小宽度，放不下时横向滚动而不是挤成“the…” */
+.app[data-theme^="liquid-glass"] .note-workspace-bar .note-doc-island:not([data-single-tab="true"]) .document-tab {
+  min-width: 118px;
+  flex-shrink: 0;
+}
+
+.app[data-theme^="liquid-glass"] .note-workspace-bar .document-tab .tab-file-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app[data-theme^="liquid-glass"] .ws-pop-sub {
+  text-align: left;
+}
+
+/* 浅色下滑块是白色画布绘制的圆点，给它一圈深色轮廓和向下的柔影，清楚可见 */
+.app[data-theme="liquid-glass-light"] .font-size-control [data-slot="slider-track"] canvas {
+  filter: drop-shadow(0 0 0.6px rgba(18, 28, 48, 0.55)) drop-shadow(0 1.5px 2px rgba(18, 28, 48, 0.28));
+}
+
+/* 去 Windows 化的液态玻璃正文字体选框与下拉菜单 */
+.app[data-theme^="liquid-glass"] .lg-font-select {
+  position: relative;
+  min-width: 132px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.app[data-theme^="liquid-glass"] .lg-font-select-trigger {
+  width: 100%;
+  height: 100%;
+  padding: 0 10px 0 12px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--line-strong) 42%, transparent);
+  background: color-mix(in srgb, var(--surface) 58%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.52);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 560;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  transition: border-color var(--motion-feedback) var(--motion-ease-enter), background-color var(--motion-feedback) var(--motion-ease-enter);
+}
+
+.app[data-theme="liquid-glass-dark"] .lg-font-select-trigger {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.app[data-theme^="liquid-glass"] .lg-font-select:hover .lg-font-select-trigger,
+.app[data-theme^="liquid-glass"] .lg-font-select.open .lg-font-select-trigger {
+  border-color: color-mix(in srgb, var(--accent) 46%, var(--line-strong));
+  background: color-mix(in srgb, var(--surface) 74%, transparent);
+}
+
+.app[data-theme="liquid-glass-dark"] .lg-font-select:hover .lg-font-select-trigger,
+.app[data-theme="liquid-glass-dark"] .lg-font-select.open .lg-font-select-trigger {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.app[data-theme^="liquid-glass"] .lg-font-select-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app[data-theme^="liquid-glass"] .lg-font-select-chevron {
+  flex: none;
+  color: var(--text-muted);
+  transition: transform var(--motion-feedback) var(--motion-ease-enter), color var(--motion-feedback) var(--motion-ease-enter);
+}
+
+.app[data-theme^="liquid-glass"] .lg-font-select.open .lg-font-select-chevron {
+  transform: rotate(180deg);
+  color: var(--accent);
+}
+
+.app[data-theme^="liquid-glass"] .settings-popover select.lg-font-select-proxy:focus-visible {
+  outline: none !important;
+}
+
+.app[data-theme^="liquid-glass"] .lg-font-select:has(select:focus-visible) .lg-font-select-trigger {
+  outline: 2px solid color-mix(in srgb, var(--accent) 86%, transparent) !important;
+  outline-offset: 2px;
+}
+
+@media (max-width: 360px) {
+  .app[data-theme^="liquid-glass"] .floating-settings .settings-popover .lg-font-select {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+.app[data-theme^="liquid-glass"] .lg-font-menu {
+  position: fixed;
+  z-index: 48;
+  display: flex;
+  flex-direction: column;
+  padding: 5px;
+  border-radius: 18px;
+  border: 1px solid var(--lg-pop-border);
+  background: var(--lg-pop-bg);
+  backdrop-filter: var(--lg-pop-blur);
+  box-shadow: var(--lg-pop-shadow);
+  overflow: visible;
+}
+
+.app[data-theme="liquid-glass-dark"] .lg-font-menu {
+  border-color: var(--lg-pop-border);
+  background: var(--lg-pop-bg);
+  box-shadow: var(--lg-pop-shadow);
+}
+
+.app[data-theme^="liquid-glass"] .lg-font-menu-list {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+}
+
+.app[data-theme^="liquid-glass"][data-motion="full"] .lg-font-menu[aria-hidden="false"] .lg-font-menu-list {
+  animation: lg-popover-content-enter 200ms var(--motion-ease-enter) both;
+}
+
+.app[data-theme^="liquid-glass"] .lg-font-menu-item {
+  width: 100%;
+  height: 34px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--motion-feedback) var(--motion-ease-enter), color var(--motion-feedback) var(--motion-ease-enter);
+}
+
+.app[data-theme^="liquid-glass"] .lg-font-menu-item:hover {
+  background: var(--pill-hover);
+}
+
+.app[data-theme^="liquid-glass"] .lg-font-menu-item.active {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+  font-weight: 620;
+}
+
+.app[data-theme^="liquid-glass"] .lg-font-menu-item:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 86%, transparent) !important;
+  outline-offset: -2px;
+}
+
+.app[data-theme^="liquid-glass"] .lg-font-menu-item-check {
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
+  flex: none;
+}
+
+/* 快捷键与关于弹性液态玻璃折叠卡片 + 圆角胶囊键帽 */
+.app[data-theme^="liquid-glass"] .lg-accordion {
+  display: flex;
+  flex-direction: column;
+}
+
+.app[data-theme^="liquid-glass"] .lg-accordion-item {
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+  background: color-mix(in srgb, var(--surface) 44%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.42);
+  overflow: hidden;
+  transition: background-color var(--motion-feedback) var(--motion-ease-enter), border-color var(--motion-feedback) var(--motion-ease-enter);
+}
+
+.app[data-theme="liquid-glass-dark"] .lg-accordion-item {
+  border-color: rgba(255, 255, 255, 0.10);
+  background: rgba(255, 255, 255, 0.045);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.app[data-theme^="liquid-glass"] .lg-accordion-trigger {
+  width: 100%;
+  min-height: 36px;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 650;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.app[data-theme^="liquid-glass"] .lg-accordion-trigger:hover {
+  background: var(--pill-hover);
+}
+
+.app[data-theme^="liquid-glass"] .lg-accordion-chevron {
+  flex: none;
+  color: var(--text-muted);
+  transform: rotate(-90deg);
+  transition: transform var(--motion-find-enter) var(--motion-ease-enter), color var(--motion-feedback) var(--motion-ease-enter);
+}
+
+.app[data-theme^="liquid-glass"] .lg-accordion-item[data-open] .lg-accordion-chevron {
+  transform: rotate(0deg);
+  color: var(--text);
+}
+
+.app[data-theme^="liquid-glass"][data-motion="reduced"] .lg-accordion-chevron {
+  transition: none;
+}
+
+.app[data-theme^="liquid-glass"] .lg-accordion-content {
+  padding: 2px 12px 11px;
+}
+
+.app[data-theme^="liquid-glass"][data-motion="full"] .lg-accordion-panel[data-open] .lg-accordion-content {
+  animation: lg-popover-content-enter var(--motion-find-enter) var(--motion-ease-enter) both;
+}
+
+.app[data-theme^="liquid-glass"] .lg-accordion .shortcut-list {
+  margin: 2px 0 0;
+  padding: 0;
+  gap: 7px;
+}
+
+.app[data-theme^="liquid-glass"] .lg-accordion .about-content {
+  padding: 2px 0 0;
+}
+
+.app[data-theme^="liquid-glass"] .shortcut-row kbd {
+  border-radius: 999px;
+  padding: 2px 9px;
+  border: 1px solid color-mix(in srgb, var(--line-strong) 45%, transparent);
+  background: color-mix(in srgb, var(--surface) 58%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  font-size: 11px;
+}
+
+.app[data-theme="liquid-glass-dark"] .shortcut-row kbd {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+
+.app[data-theme="liquid-glass-dark"] .settings-popover :is(.settings-row, .lg-accordion-trigger, .shortcut-row dt) {
+  color: var(--text);
+}
+
+.app[data-theme="liquid-glass-dark"] .settings-popover :is(.settings-row small, .reset-reading-size, .about-version) {
+  color: var(--text-muted);
+}
+
 .app[data-theme^="liquid-glass"] :is(
-  .folder-switcher-popover,
   .file-context-menu,
   .dialog,
   .toast,
@@ -804,14 +2024,40 @@
   .pdf-find-bar,
   .epub-search-panel,
   .selection-toolbar,
+  .selection-actions,
   .pdf-text-actions,
   .pdf-annotation-menu,
   .epub-selection-actions
 ) {
-  border-radius: 18px;
+  border-radius: var(--card-radius);
   border: 1px solid var(--glass-border);
   background: var(--glass-bg-strong);
   box-shadow: var(--glass-shadow), 0 14px 36px rgba(10, 16, 30, 0.16);
+}
+
+.app[data-theme^="liquid-glass"] .selection-toolbar {
+  z-index: 45;
+  padding: 4px;
+  border-radius: var(--radius);
+}
+
+.app[data-theme^="liquid-glass"] .selection-toolbar button {
+  border-radius: var(--row-radius);
+}
+
+.app[data-theme^="liquid-glass"] :is(.selection-actions, .pdf-text-actions, .pdf-annotation-menu, .epub-selection-actions) {
+  border-radius: var(--radius);
+}
+
+.app[data-theme^="liquid-glass"] :is(.selection-actions, .pdf-text-actions, .pdf-annotation-menu, .epub-selection-actions) button {
+  border-radius: 999px;
+}
+
+.app[data-theme^="liquid-glass"] :is(.selection-actions, .epub-selection-actions) input {
+  border-radius: var(--row-radius);
+  border: 1px solid var(--glass-border);
+  background: color-mix(in srgb, var(--liquid-glass-bg) 82%, transparent);
+  color: var(--text);
 }
 
 .app[data-theme^="liquid-glass"] :is(.find-bar, .pdf-find-bar) {
@@ -819,12 +2065,91 @@
   z-index: 25;
   margin-top: 56px;
   margin-inline: 12px;
+  border-radius: var(--radius);
+}
+
+.app[data-theme^="liquid-glass"] .pdf-pane:has(.pdf-reader-body > .pdf-outline[aria-hidden="false"]) > .pdf-find-bar {
+  margin-right: calc(min(var(--zuoren-outline-width, 186px), 40%) + 14px);
+}
+
+.app[data-theme^="liquid-glass"] :is(.find-bar, .pdf-find-bar) .search.find-search,
+.app[data-theme^="liquid-glass"] .epub-search-panel .search.epub-search-field {
+  height: 30px;
+  box-shadow: none;
+  background: color-mix(in srgb, var(--pill-hover) 72%, transparent);
+  border: 1px solid color-mix(in srgb, var(--glass-border) 78%, transparent);
+}
+
+.app[data-theme^="liquid-glass"] :is(.find-bar, .pdf-find-bar) button,
+.app[data-theme^="liquid-glass"] :is(.epub-search-head button, .epub-search-query > button) {
+  min-width: 28px;
+  min-height: 28px;
+  height: 28px;
+  border-radius: 999px;
+}
+
+.app[data-theme^="liquid-glass"] :is(.find-bar, .pdf-find-bar) button:not(:disabled):hover,
+.app[data-theme^="liquid-glass"] :is(.epub-search-head button, .epub-search-query > button):not(:disabled):hover {
+  background: var(--pill-hover);
+  color: var(--text);
+}
+
+.app[data-theme^="liquid-glass"] :is(.find-bar button.selected, .pdf-find-bar button.selected, .epub-search-query > button.selected) {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
 }
 
 .app[data-theme^="liquid-glass"] .epub-search-panel {
   top: 62px;
   right: 12px;
   bottom: 12px;
+}
+
+.app[data-theme^="liquid-glass"] .epub-search-results button {
+  border-radius: var(--radius);
+  border: 1px solid color-mix(in srgb, var(--glass-border) 72%, transparent);
+  background: color-mix(in srgb, var(--liquid-glass-bg) 72%, transparent);
+}
+
+.app[data-theme^="liquid-glass"] .epub-search-results button:not(:disabled):hover {
+  background: var(--pill-hover);
+  border-color: var(--glass-border);
+}
+
+.app[data-theme^="liquid-glass"] .epub-search-results button.current {
+  border-color: color-mix(in srgb, var(--accent) 52%, transparent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--liquid-glass-bg));
+}
+
+.app[data-theme^="liquid-glass"] .file-context-menu {
+  padding: 6px;
+  border-radius: var(--radius);
+}
+
+.app[data-theme^="liquid-glass"] .file-context-menu button {
+  border-radius: var(--row-radius);
+}
+
+.app[data-theme^="liquid-glass"] .file-context-menu .menu-divider {
+  background: color-mix(in srgb, var(--line-strong) 40%, transparent);
+}
+
+.app[data-theme^="liquid-glass"] .tab-drag-floating-pill {
+  border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg-strong);
+  box-shadow: var(--glass-shadow);
+}
+
+.app[data-theme^="liquid-glass"] .primary {
+  background: var(--action-bg) !important;
+  color: var(--on-action) !important;
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+.app[data-theme^="liquid-glass"] .primary:hover:not(:disabled) {
+  background: var(--action-hover) !important;
 }
 
 .app[data-theme^="liquid-glass"] .toast {
@@ -835,6 +2160,10 @@
 .app[data-theme^="liquid-glass"] .toast button {
   color: var(--toast-text);
 }
+
+/* ============================================================================
+   5. 键盘焦点统一为品牌朱红 + WebGL2 宿主与通透滚动条
+   ============================================================================ */
 
 /* 防止未分层 button 全局规则覆盖 WebGL2 玻璃宿主，并确保阴影/边缘折射不被裁切 */
 .app[data-theme^="liquid-glass"] [data-glass-host] {
@@ -848,7 +2177,70 @@
   backdrop-filter: none !important;
 }
 
-/* 滚动条保持精致通透 */
+/* 抑制组件库内置蓝色 ring，所有交互焦点统一使用单圈品牌朱红提示 */
+.app[data-theme^="liquid-glass"] :is(
+  [data-glass-host],
+  button,
+  a,
+  select,
+  summary,
+  input,
+  textarea,
+  [role="radio"],
+  [role="slider"],
+  [role="switch"],
+  [tabindex]
+) {
+  --tw-ring-color: transparent !important;
+  --tw-ring-shadow: 0 0 #0000 !important;
+}
+
+.app[data-theme^="liquid-glass"] :is(
+  .topbar [data-glass-host],
+  .topbar button,
+  .topbar [role="radio"],
+  .floating-settings button,
+  .body > .sidebar button,
+  .folder-switcher-popover button,
+  .lg-font-menu button,
+  .settings-popover :is(button, select, summary, a),
+  .settings-popover :is([role="switch"], [role="slider"]),
+  .pdf-bottom-dock :is(button, input),
+  .epub-annotation-panel button,
+  .epub-search-panel button,
+  .find-bar button,
+  .pdf-find-bar button,
+  .selection-toolbar button,
+  .selection-actions :is(button, input),
+  .file-context-menu button,
+  .dialog :is(button, input, textarea),
+  .note-outline button,
+  .pdf-outline button,
+  .epub-outline button
+):focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent) 86%, transparent) !important;
+  outline-offset: 2px;
+}
+
+.app[data-theme^="liquid-glass"] .topbar :is(button, [role="radio"]):focus-visible,
+.app[data-theme^="liquid-glass"] .pdf-bottom-dock button:focus-visible,
+.app[data-theme^="liquid-glass"] .folder-switcher-popover button:focus-visible,
+.app[data-theme^="liquid-glass"] .lg-font-menu button:focus-visible,
+.app[data-theme^="liquid-glass"] .file-context-menu button:focus-visible {
+  outline-offset: -2px;
+}
+
+.app[data-theme^="liquid-glass"] :is(.search, .find-search, .epub-search-field):focus-within {
+  border-color: color-mix(in srgb, var(--accent) 62%, var(--glass-border)) !important;
+  outline: 2px solid color-mix(in srgb, var(--accent) 44%, transparent);
+  outline-offset: 1px;
+}
+
+.app[data-theme^="liquid-glass"] :is(.search input, .find-search input, .epub-search-field input, .pdf-pane):focus-visible {
+  outline: none !important;
+}
+
+/* 滚动条保持精致通透，顶部让出 54px 空间永不压进右上角窗口控制胶囊 */
 .app[data-theme^="liquid-glass"] :is(.file-list, .pdf-canvas-wrap, .markdown-preview, .cm-scroller)::-webkit-scrollbar {
   width: 10px;
   height: 10px;
@@ -857,6 +2249,11 @@
 .app[data-theme^="liquid-glass"] :is(.file-list, .pdf-canvas-wrap, .markdown-preview, .cm-scroller)::-webkit-scrollbar-track,
 .app[data-theme^="liquid-glass"] :is(.file-list, .pdf-canvas-wrap, .markdown-preview, .cm-scroller)::-webkit-scrollbar-corner {
   background: transparent;
+}
+
+.app[data-theme^="liquid-glass"] :is(.pdf-canvas-wrap, .markdown-preview, .cm-scroller)::-webkit-scrollbar-track {
+  margin-top: 54px;
+  margin-bottom: 14px;
 }
 
 .app[data-theme^="liquid-glass"] :is(.file-list, .pdf-canvas-wrap, .markdown-preview, .cm-scroller)::-webkit-scrollbar-thumb {
@@ -871,7 +2268,7 @@
 }
 
 /* ============================================================================
-   5. 全屏、降级高对比度与窄屏适配
+   6. 全屏、降级高对比度与多级窄屏适配
    ============================================================================ */
 
 .app[data-theme^="liquid-glass"][data-fullscreen="true"] .topbar {
@@ -882,18 +2279,114 @@
   --chrome-hide-y: calc(100% + 24px);
 }
 
+.app[data-theme^="liquid-glass"][data-fullscreen="true"] .pdf-canvas-wrap {
+  --pdf-fade-top: 16px;
+}
+
 .app[data-theme^="liquid-glass"][data-fullscreen="true"] .continuous-pdf {
   padding-top: 24px;
+}
+
+.app[data-theme^="liquid-glass"][data-fullscreen="true"] .note-content::before {
+  opacity: 0;
 }
 
 .app[data-theme^="liquid-glass"][data-fullscreen="true"] .note-group .note-body :is(.cm-scroller, .markdown-preview) {
   padding-top: 28px;
 }
 
+.app[data-theme^="liquid-glass"][data-fullscreen="true"] .epub-reader-shell {
+  padding-top: 0;
+}
+
+.app[data-theme^="liquid-glass"][data-fullscreen="true"] :is(.note-outline, .pdf-outline, .epub-outline) {
+  padding-top: 12px;
+}
+
+.app[data-theme^="liquid-glass"][data-fullscreen="true"] :is(.pdf-canvas-wrap, .markdown-preview, .cm-scroller)::-webkit-scrollbar-track {
+  margin-top: 12px;
+}
+
 @media (max-width: 1120px) {
   .app[data-theme^="liquid-glass"][data-sidebar="open"] {
-    --app-sidebar-width: 204px;
+    --app-sidebar-width: 220px;
     --topbar-cap-w: 192px;
+  }
+}
+
+@media (max-width: 720px) {
+  .app[data-theme^="liquid-glass"][data-sidebar="open"] {
+    --app-sidebar-width: 192px;
+    --topbar-cap-w: 164px;
+  }
+  .app[data-theme^="liquid-glass"] .topbar {
+    padding: 10px 12px 4px 12px;
+    gap: 6px;
+  }
+  .app[data-theme^="liquid-glass"] .topbar .sidebar-toggle,
+  .app[data-theme^="liquid-glass"] .topbar .layout-tabs.lg-layout-tabs,
+  .app[data-theme^="liquid-glass"] .pdf-doc-pill,
+  .app[data-theme^="liquid-glass"] .pdf-top-actions,
+  .app[data-theme^="liquid-glass"] .epub-navigation,
+  .app[data-theme^="liquid-glass"] .epub-navigation .reader-tab-strip,
+  .app[data-theme^="liquid-glass"] .epub-header-actions,
+  .app[data-theme^="liquid-glass"] .note-header-slot,
+  .app[data-theme^="liquid-glass"] .note-workspace-bar.reader-note-row .note-header-slot,
+  .app[data-theme^="liquid-glass"] .note-workspace-bar.with-epub .note-header-slot,
+  .app[data-theme^="liquid-glass"] .note-doc-island,
+  .app[data-theme^="liquid-glass"] .note-controls-slot,
+  .app[data-theme^="liquid-glass"] .topbar .window-controls {
+    height: 34px;
+    min-height: 34px;
+  }
+  .app[data-theme^="liquid-glass"] .topbar .sidebar-toggle {
+    width: 34px;
+    min-width: 34px;
+  }
+  .app[data-theme^="liquid-glass"] .topbar .layout-tabs.lg-layout-tabs [role="radio"] {
+    height: 26px;
+    min-height: 26px;
+    padding: 0 7px;
+    font-size: 11.5px;
+  }
+  .app[data-theme^="liquid-glass"] .topbar .window-controls button,
+  .app[data-theme^="liquid-glass"] .pdf-top-actions button,
+  .app[data-theme^="liquid-glass"] .epub-header-actions button {
+    width: 26px;
+    min-width: 26px;
+    height: 26px;
+    min-height: 26px;
+  }
+  .app[data-theme^="liquid-glass"] .body {
+    padding: 0;
+    gap: 0;
+  }
+  .app[data-theme^="liquid-glass"] .body > .sidebar {
+    padding: 54px 10px 58px 10px;
+  }
+}
+
+@media (max-width: 540px) {
+  .app[data-theme^="liquid-glass"][data-sidebar="open"] {
+    --app-sidebar-width: 166px;
+    --topbar-cap-w: 138px;
+  }
+  .app[data-theme^="liquid-glass"] .topbar {
+    padding: 10px 8px 4px 8px;
+    gap: 5px;
+  }
+  .app[data-theme^="liquid-glass"] .panes:is(.split, .note.dual-notes) {
+    flex-direction: column;
+    gap: 0;
+  }
+  .app[data-theme^="liquid-glass"] .panes:is(.split, .note.dual-notes) > :not(.splitter) {
+    flex: 1 1 0;
+    width: 100%;
+    max-width: none;
+    min-height: 0;
+  }
+  .app[data-theme^="liquid-glass"] .panes:is(.split, .note.dual-notes) > .splitter {
+    display: none;
   }
 }
 

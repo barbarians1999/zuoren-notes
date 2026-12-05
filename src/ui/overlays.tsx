@@ -109,7 +109,7 @@ export function ContextMenu({ open, x, y, children, onClose, returnFocus, label 
       const index = menuItems.indexOf(document.activeElement as HTMLButtonElement);
       const next = event.key === 'ArrowDown' ? (index + 1) % menuItems.length : event.key === 'ArrowUp' ? (index - 1 + menuItems.length) % menuItems.length : event.key === 'Home' ? 0 : event.key === 'End' ? menuItems.length - 1 : -1;
       if (next >= 0) { event.preventDefault(); event.stopPropagation(); menuItems[next]?.focus({ preventScroll: true }); }
-    }}><LiquidGlassSurface variant="popover" />{open ? children : previousChildren.current}</div>, document.querySelector('.app') || document.body);
+    }}><LiquidGlassSurface variant="menu" />{open ? children : previousChildren.current}</div>, document.querySelector('.app') || document.body);
 }
 
 export function ToastMessage({ open, message, onDismiss }: { open: boolean; message: string; onDismiss: () => void }) {

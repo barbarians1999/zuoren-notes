@@ -146,32 +146,75 @@ export function usePanelMotion(
   direction: string,
   returnFocus: () => HTMLElement | null,
   axis: 'x' | 'y' | 'scale' | 'opacity' = 'x',
-  durationVariables: { enter?: string; exit?: string; initial?: boolean; easing?: string } = {},
+  durationVariables: {
+    enter?: string;
+    exit?: string;
+    initial?: boolean;
+    easing?: string;
+    variant?: 'default' | 'liquid-morph';
+    origin?: 'top-left' | 'bottom-left';
+  } = {},
 ) {
   const [present, setPresent] = useState(open);
   const ref = useRef<HTMLElement>(null);
   const animation = useRef<Animation | null>(null);
   const initialized = useRef(false);
   const previousReduced = useRef(reduced);
+  const previousOpen = useRef(open);
+  const previousPresent = useRef(present);
+  const variantRef = useRef(durationVariables.variant ?? 'default');
+  variantRef.current = durationVariables.variant ?? 'default';
+  const originRef = useRef(durationVariables.origin);
+  originRef.current = durationVariables.origin;
   const focus = useRef(returnFocus); focus.current = returnFocus;
   useLayoutEffect(() => {
     const preferenceChanged = previousReduced.current !== reduced;
     previousReduced.current = reduced;
     if (open && !present) { animation.current?.cancel(); animation.current = null; setPresent(true); return; }
     const node = ref.current;
-    if (!node) { animation.current?.cancel(); animation.current = null; initialized.current = true; return; }
+    if (!node) {
+      animation.current?.cancel();
+      animation.current = null;
+      initialized.current = true;
+      previousOpen.current = open;
+      previousPresent.current = present;
+      return;
+    }
+    const openOrPresentChanged = previousOpen.current !== open || previousPresent.current !== present;
+    previousOpen.current = open;
+    previousPresent.current = present;
+    if (initialized.current && !preferenceChanged && !openOrPresentChanged && open && present) {
+      return;
+    }
     const previous = animation.current;
     const style = getComputedStyle(node);
     syncPanelInteraction(node, open, focus);
-    const enterEasing = durationVariables.easing
-      ? motionText(style, durationVariables.easing, 'cubic-bezier(.32,.72,0,1)')
-      : motionText(style, '--motion-ease-enter', 'cubic-bezier(.22,1,.36,1)');
-    const exitEasing = durationVariables.easing
-      ? motionText(style, durationVariables.easing, 'cubic-bezier(.32,.72,0,1)')
-      : motionText(style, '--motion-ease-exit', 'cubic-bezier(.36,0,.58,1)');
-    const scaleClosed = direction === 'down' ? 'translateY(-5px) scale(.972)' : 'translateY(5px) scale(.972)';
-    const scaleOvershoot = direction === 'down' ? 'translateY(.5px) scale(1.003)' : 'translateY(-1px) scale(1.005)';
-    const translate = (offset: string) => axis === 'scale' ? (offset === '0' ? 'translateY(0) scale(1)' : scaleClosed) : axis === 'opacity' ? 'none' : `translate${axis.toUpperCase()}(${offset})`;
+    const isLiquidMorph = variantRef.current === 'liquid-morph';
+    const resolvedOrigin = originRef.current ?? (direction === 'down' ? 'top-left' : 'bottom-left');
+    if (isLiquidMorph && originRef.current) {
+      node.style.transformOrigin = resolvedOrigin === 'bottom-left' ? 'bottom left' : 'top left';
+    }
+    const enterEasing = isLiquidMorph
+      ? motionText(style, '--motion-ease-liquid-enter', 'cubic-bezier(0.22, 1.12, 0.36, 1)')
+      : durationVariables.easing
+        ? motionText(style, durationVariables.easing, 'cubic-bezier(.32,.72,0,1)')
+        : motionText(style, '--motion-ease-enter', 'cubic-bezier(.22,1,.36,1)');
+    const exitEasing = isLiquidMorph
+      ? motionText(style, '--motion-ease-exit', 'cubic-bezier(.36,0,.58,1)')
+      : durationVariables.easing
+        ? motionText(style, durationVariables.easing, 'cubic-bezier(.32,.72,0,1)')
+        : motionText(style, '--motion-ease-exit', 'cubic-bezier(.36,0,.58,1)');
+    const scaleClosed = isLiquidMorph
+      ? (resolvedOrigin === 'top-left' ? 'translateY(-8px) scale(0.92, 0.72)' : 'translateY(10px) scale(0.92, 0.76)')
+      : (direction === 'down' ? 'translateY(-5px) scale(.972)' : 'translateY(5px) scale(.972)');
+    const scaleOvershoot = isLiquidMorph
+      ? (resolvedOrigin === 'top-left' ? 'translateY(1px) scale(1.008, 1.012)' : 'translateY(-1px) scale(1.008, 1.012)')
+      : (direction === 'down' ? 'translateY(.5px) scale(1.003)' : 'translateY(-1px) scale(1.005)');
+    const translate = (offset: string) => axis === 'scale'
+      ? (offset === '0' ? 'translateY(0) scale(1)' : scaleClosed)
+      : axis === 'opacity'
+        ? 'none'
+        : `translate${axis.toUpperCase()}(${offset})`;
     const from = previous ? { transform: style.transform, opacity: style.opacity } :
       { transform: open ? translate(direction) : translate('0'), opacity: open ? 0 : 1 };
     previous?.cancel(); animation.current = null;
@@ -181,11 +224,18 @@ export function usePanelMotion(
       return;
     }
     initialized.current = true;
-    const frames = open ? axis === 'scale' ? [from, { transform: scaleOvershoot, opacity: 1, offset: .72 }, { transform: 'translateY(0) scale(1)', opacity: 1 }] : [from, { transform: translate('0'), opacity: 1 }] :
-      [from, { opacity: from.opacity, offset: .35 }, { transform: translate(direction), opacity: 0 }];
-    const duration = open
-      ? motionNumber(style, durationVariables.enter || '--motion-panel', 200)
-      : motionNumber(style, durationVariables.exit || '--motion-panel', 200);
+    const frames = open
+      ? (axis === 'scale' || isLiquidMorph
+        ? [from, { transform: scaleOvershoot, opacity: 1, offset: .72 }, { transform: 'translateY(0) scale(1)', opacity: 1 }]
+        : [from, { transform: translate('0'), opacity: 1 }])
+      : [from, { opacity: from.opacity, offset: .35 }, { transform: translate(direction), opacity: 0 }];
+    const duration = isLiquidMorph
+      ? (open
+        ? motionNumber(style, '--motion-liquid-enter', resolvedOrigin === 'bottom-left' ? 290 : 280)
+        : motionNumber(style, '--motion-liquid-exit', resolvedOrigin === 'bottom-left' ? 200 : 190))
+      : (open
+        ? motionNumber(style, durationVariables.enter || '--motion-panel', 200)
+        : motionNumber(style, durationVariables.exit || '--motion-panel', 200));
     let next: Animation | null | undefined;
     try { next = node.animate(frames, { duration, easing: open ? enterEasing : exitEasing, fill: 'both' }); }
     catch { if (!open) setPresent(false); return; }

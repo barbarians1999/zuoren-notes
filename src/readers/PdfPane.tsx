@@ -873,6 +873,7 @@ const PdfPage = memo(function PdfPage({ dark, pdfPath, pdfData, pdfId, page, sca
   onMessage: (message: string) => void; onOcrChange: (page: number, active: boolean) => void;
   textSelection: readonly PdfRect[] | null; search: PdfSearchSpec | null;
 }) {
+  const { active: liquidGlass } = useLiquidGlass();
   const reducedMotion = useContext(ReducedMotionContext);
   const reducedMotionRef = useRef(reducedMotion); reducedMotionRef.current = reducedMotion;
   const pinnedRef = useRef(pinned); pinnedRef.current = pinned;
@@ -1324,7 +1325,7 @@ const PdfPage = memo(function PdfPage({ dark, pdfPath, pdfData, pdfId, page, sca
         {selection?.map((rect, index) => <div className="selection-box" key={index} style={{ left: `${rect.x * 100}%`, top: `${rect.y * 100}%`, width: `${rect.w * 100}%`, height: `${rect.h * 100}%` }}/>) }
       </div>{loading && <div className="loading">正在载入页面…</div>}
     </div>
-    {selectionActionsMotion.present && selectionForMotion && <div ref={selectionActionsMotion.ref as React.RefObject<HTMLDivElement | null>} className="selection-actions" aria-hidden={!selection}>{tool === 'region' ? renderRegionActions() : <><input autoFocus disabled={savingAnnotation} value={comment} onChange={event => setComment(event.target.value)} placeholder="写下批注"/><button className="primary" disabled={savingAnnotation || !comment.trim()} onClick={() => void saveHighlight()}>保存批注</button></>}<button disabled={savingAnnotation} onClick={() => { setSelection(null); regionOperation.current = null; setRegionResult(null); }}>取消</button></div>}
+    {selectionActionsMotion.present && selectionForMotion && <div ref={selectionActionsMotion.ref as React.RefObject<HTMLDivElement | null>} data-glass-host={liquidGlass ? '' : undefined} className="selection-actions" aria-hidden={!selection}><LiquidGlassSurface variant="popover" blur={10} />{tool === 'region' ? renderRegionActions() : <><input autoFocus disabled={savingAnnotation} value={comment} onChange={event => setComment(event.target.value)} placeholder="写下批注"/><button className="primary" disabled={savingAnnotation || !comment.trim()} onClick={() => void saveHighlight()}>保存批注</button></>}<button disabled={savingAnnotation} onClick={() => { setSelection(null); regionOperation.current = null; setRegionResult(null); }}>取消</button></div>}
     {!!pageAnnotations.length && <aside className="annotation-list"><b>本页标记</b>{pageAnnotations.map(annotation => <div key={annotation.id}><span>{annotation.type === 'highlight' ? '高亮' : annotation.type === 'region' ? '框选' : '批注'} · {annotation.anchor.quote || annotation.text || annotation.ocrText || '第 ' + page + ' 页'}</span><button disabled={deleting} onClick={() => onShowAnnotation(annotation.id)}>查看</button></div>)}</aside>}
     </div>
     </div>

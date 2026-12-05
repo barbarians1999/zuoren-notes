@@ -99,6 +99,7 @@ async function fixtures() {
   workspace = await createSmokeWorkspace('themes-smoke');
   await fs.mkdir(workspace.fixture, { recursive: true });
   await fs.mkdir(workspace.userData, { recursive: true });
+  await fs.mkdir(path.join(workspace.fixture, '资料夹'), { recursive: true });
   const original = '# 主题与阅读\n\n保留连续 Markdown 编辑和 Live Preview。\n\n## 编辑体验\n\n**粗体**、*斜体*、~~删除线~~、==高亮==和 [链接](https://example.com)。\n\n> 引用与正文都应清晰可读。\n\n1. 有序列表\n2. 编辑方式不变\n\n- [ ] 待办事项\n\n| 功能 | 状态 |\n| --- | --- |\n| 保存与撤销 | 保留 |\n\n```js\nconst theme = "可自由切换";\n```\n\n---\n\n末尾正文\n';
   await fs.writeFile(path.join(workspace.fixture, 'theme.md'), original, 'utf8');
   const document = await PDFDocument.create(), font = await document.embedFont(StandardFonts.Helvetica);
@@ -131,7 +132,8 @@ test('themes persist, share reader colors and preserve editing history, PDF pape
   for (const [name, theme] of Object.entries(THEMES)) {
     const liquid = isLiquidGlassTheme(name);
     await chooseTheme(page, name);
-    assert.equal(await page.locator('.theme-options button').count(), 6);
+    assert.equal(await page.locator('.theme-options button').count(), 5);
+    assert.equal(await page.getByRole('button', { name: '跟随系统', exact: true }).count(), 1);
     if (name === 'constructivist-dark') {
       assert.equal(await page.locator('.topbar').first().evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
       assert.equal(await page.locator('.sidebar').first().evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)');
@@ -158,7 +160,63 @@ test('themes persist, share reader colors and preserve editing history, PDF pape
     if (liquid) {
       await page.waitForFunction(() => document.querySelectorAll('[data-glass-host][data-glass-ready]').length > 0);
       assert.ok(await page.locator('.settings-popover [role="slider"]').count() >= 1, name + ' renders liquid RangeSlider');
-      assert.ok(await page.locator('.settings-popover [role="switch"]').count() >= 3, name + ' renders liquid Switches');
+      assert.equal(await page.locator('.settings-popover [role="switch"]').count(), 0, name + ' removes legacy motion switches');
+      assert.equal(await page.locator('.settings-popover .motion-preference').count(), 0, name + ' removes checkbox motion switches');
+      for (const removed of ['减少动效', '输入光标动效', '删除淡出残影']) {
+        assert.equal(await page.locator('.settings-popover').getByText(removed).count(), 0, name + ' omits ' + removed);
+      }
+      assert.ok(await page.locator('.settings-popover .lg-settings-card').count() >= 3, name + ' renders liquid settings cards');
+      assert.equal(await page.locator('.settings-popover .lg-font-select').count(), 1, name + ' renders liquid font select');
+      assert.equal(await page.locator('.settings-popover .lg-accordion').count(), 1, name + ' renders liquid accordion');
+      const fontSelect = page.getByRole('combobox', { name: 'Markdown 正文字体' });
+      assert.equal(await fontSelect.inputValue(), 'fangsong');
+      await fontSelect.selectOption('songti');
+      assert.equal(await fontSelect.inputValue(), 'songti');
+      await fontSelect.selectOption('fangsong');
+      assert.equal(await fontSelect.inputValue(), 'fangsong');
+      const edgeLayout = await page.evaluate(() => {
+        const css = selector => getComputedStyle(document.querySelector(selector));
+        const body = css('.body'), noteGroup = css('.note-group'), sidebar = css('.sidebar');
+        const folderIcon = document.querySelector('.folder-icon'), fileIcon = document.querySelector('.file-icon.md');
+        const fileListRect = document.querySelector('.file-list').getBoundingClientRect();
+        const settingsRect = document.querySelector('.floating-settings').getBoundingClientRect();
+        const headerSlot = css('.note-header-slot'), spacer = document.querySelector('.note-header-spacer');
+        const docIsland = document.querySelector('.note-doc-island'), controlsSlot = document.querySelector('.note-controls-slot');
+        return {
+          bodyPadding: [body.paddingTop, body.paddingRight, body.paddingBottom, body.paddingLeft],
+          bodyGap: body.columnGap,
+          noteRadius: noteGroup.borderTopLeftRadius,
+          noteBorder: noteGroup.borderTopWidth,
+          noteShadow: noteGroup.boxShadow,
+          sidebarPaddingBottom: parseFloat(sidebar.paddingBottom),
+          listAboveSettings: fileListRect.bottom <= settingsRect.top + 1,
+          folderIconWidth: folderIcon ? folderIcon.getBoundingClientRect().width : null,
+          folderIconBg: folderIcon ? getComputedStyle(folderIcon).backgroundColor : null,
+          mdBadgeWidth: fileIcon ? fileIcon.getBoundingClientRect().width : null,
+          mdBadgeRadius: fileIcon ? getComputedStyle(fileIcon).borderTopLeftRadius : null,
+          noteHeaderBg: headerSlot.backgroundColor,
+          noteSpacerBg: spacer ? getComputedStyle(spacer).backgroundColor : null,
+          noteSpacerWidth: spacer ? spacer.getBoundingClientRect().width : 0,
+          hasDocIsland: !!docIsland?.hasAttribute('data-glass-host'),
+          hasControlsSlot: !!controlsSlot?.hasAttribute('data-glass-host'),
+        };
+      });
+      assert.deepEqual(edgeLayout.bodyPadding, ['0px', '0px', '0px', '0px'], name + ' removes .body outer padding');
+      assert.equal(edgeLayout.bodyGap, '0px', name + ' removes .body gap');
+      assert.equal(edgeLayout.noteRadius, '0px', name + ' removes .note-group rounded frame');
+      assert.equal(edgeLayout.noteBorder, '0px', name + ' removes .note-group border');
+      assert.equal(edgeLayout.noteShadow, 'none', name + ' removes .note-group shadow');
+      assert.ok(edgeLayout.sidebarPaddingBottom >= 60, name + ' reserves bottom sidebar clearance');
+      assert.equal(edgeLayout.listAboveSettings, true, name + ' keeps .file-list above .floating-settings');
+      assert.equal(edgeLayout.folderIconWidth, 36, name + ' aligns .folder-icon to 36px');
+      assert.equal(edgeLayout.folderIconBg, 'rgba(0, 0, 0, 0)', name + ' keeps .folder-icon transparent');
+      assert.ok(edgeLayout.mdBadgeWidth !== null && edgeLayout.mdBadgeWidth <= 37, name + ' uses compact .file-icon.md');
+      assert.equal(edgeLayout.mdBadgeRadius, '7px', name + ' uses 7px badge corners');
+      assert.equal(edgeLayout.noteHeaderBg, 'rgba(0, 0, 0, 0)', name + ' keeps .note-header-slot transparent');
+      assert.equal(edgeLayout.noteSpacerBg, 'rgba(0, 0, 0, 0)', name + ' keeps middle topbar gap transparent');
+      assert.ok(edgeLayout.noteSpacerWidth > 0, name + ' keeps non-zero transparent gap between islands');
+      assert.equal(edgeLayout.hasDocIsland, true, name + ' hosts .note-doc-island on glass');
+      assert.equal(edgeLayout.hasControlsSlot, true, name + ' hosts .note-controls-slot on glass');
     } else {
       // Matte themes use white text on a coral gradient thumb.
       const expectedModeColor = 'rgb(255, 255, 255)';
@@ -233,7 +291,19 @@ test('themes persist, share reader colors and preserve editing history, PDF pape
       }
     }
     await closeSettings(page);
-    if (!liquid) await assertGlyphActions(page, page.locator('.note-controls-slot .workspace-icon-action'));
+    if (liquid) {
+      await page.locator('.folder-switcher-trigger').click();
+      const folderPopover = page.locator('.folder-switcher-popover[aria-hidden="false"]');
+      await folderPopover.waitFor();
+      await page.waitForFunction(() => {
+        const pill = document.querySelector('.folder-switcher-popover .ws-pop-active-pill');
+        return !!pill && !pill.hidden && pill.getBoundingClientRect().height > 0;
+      });
+      await page.keyboard.press('Escape');
+      await page.locator('.folder-switcher-popover').waitFor({ state: 'detached' });
+    } else {
+      await assertGlyphActions(page, page.locator('.note-controls-slot .workspace-icon-action'));
+    }
     await page.locator('.file-row').filter({ hasText: 'theme.md' }).click({ button: 'right' });
     const menu = page.getByRole('menu'); await menu.waitFor();
     const menuStyle = await menu.evaluate(element => ({ bg: getComputedStyle(element).backgroundColor, blur: getComputedStyle(element).backdropFilter }));
@@ -300,7 +370,29 @@ test('themes persist, share reader colors and preserve editing history, PDF pape
     assert.deepEqual(pdf.paper, themePaperDark(name) ? [0, 0, 0, 255] : [255, 255, 255, 255]);
     assert.equal(await page.locator('[data-pdf-page="2"] .canvas-holder').evaluate(element => getComputedStyle(element).backgroundColor), themePaperDark(name) ? 'rgb(27, 28, 32)' : 'rgb(255, 255, 255)');
     assert.equal(await page.locator('.pdf-navigation').evaluate(bar => bar.getBoundingClientRect().height), 44);
-    if (!liquid) await assertGlyphActions(page, page.locator('.pdf-page-navigation button, .zoom-control button, .pdf-top-actions button'));
+    if (liquid) {
+      const pdfEdge = await page.evaluate(() => {
+        const pane = getComputedStyle(document.querySelector('.pdf-pane'));
+        const topBar = getComputedStyle(document.querySelector('.pdf-top-bar'));
+        const spacer = document.querySelector('.pdf-top-bar .toolbar-spacer');
+        return {
+          paneRadius: pane.borderTopLeftRadius,
+          paneBorder: pane.borderTopWidth,
+          paneShadow: pane.boxShadow,
+          topBarBg: topBar.backgroundColor,
+          spacerBg: spacer ? getComputedStyle(spacer).backgroundColor : null,
+          spacerWidth: spacer ? spacer.getBoundingClientRect().width : 0,
+        };
+      });
+      assert.equal(pdfEdge.paneRadius, '0px', name + ' removes .pdf-pane rounded frame');
+      assert.equal(pdfEdge.paneBorder, '0px', name + ' removes .pdf-pane border');
+      assert.equal(pdfEdge.paneShadow, 'none', name + ' removes .pdf-pane shadow');
+      assert.equal(pdfEdge.topBarBg, 'rgba(0, 0, 0, 0)', name + ' keeps .pdf-top-bar transparent');
+      assert.equal(pdfEdge.spacerBg, 'rgba(0, 0, 0, 0)', name + ' keeps PDF topbar middle gap transparent');
+      assert.ok(pdfEdge.spacerWidth > 0, name + ' keeps PDF middle gap width > 0');
+    } else {
+      await assertGlyphActions(page, page.locator('.pdf-page-navigation button, .zoom-control button, .pdf-top-actions button'));
+    }
     await screenshot(page, name + '-pdf');
     await resizeWindow(page, 960, 640);
     await screenshot(page, name + '-pdf-narrow');
@@ -323,6 +415,7 @@ test('themes persist, share reader colors and preserve editing history, PDF pape
   });
   const beforeEpub = await page.evaluate(() => ({ chapter: document.querySelector('.epub-pane').dataset.currentChapter,
     font: window.__themeFrame.contentWindow.getComputedStyle(window.__themeBookDocument.body).fontFamily, text: window.__themeBookDocument.body.textContent }));
+  const epubViewerSizes = {};
   for (const name of custom) {
     const liquid = isLiquidGlassTheme(name);
     await chooseTheme(page, name); await closeSettings(page);
@@ -330,6 +423,7 @@ test('themes persist, share reader colors and preserve editing history, PDF pape
       const frame = window.__themeFrame;
       return frame.contentWindow.getComputedStyle(frame.contentDocument.body).backgroundColor === color;
     }, rgb(THEMES[name].colors.surface));
+    epubViewerSizes[name] = await page.locator('.epub-viewer').evaluate(el => ({ width: el.clientWidth, height: el.clientHeight }));
     const book = await page.evaluate(() => {
       const doc = window.__themeFrame.contentDocument, css = element => window.__themeFrame.contentWindow.getComputedStyle(element);
       return { chapter: document.querySelector('.epub-pane').dataset.currentChapter, font: css(doc.body).fontFamily, text: doc.body.textContent,
@@ -348,7 +442,32 @@ test('themes persist, share reader colors and preserve editing history, PDF pape
     const chrome = await page.locator('.epub-viewer').evaluate(viewer => ({ shadow: getComputedStyle(viewer).boxShadow,
       radius: getComputedStyle(viewer).borderTopLeftRadius, toolbar: document.querySelector('.epub-navigation').getBoundingClientRect().height }));
     assert.deepEqual(chrome, { shadow: 'none', radius: '0px', toolbar: 38 });
-    if (!liquid) {
+    if (liquid) {
+      const epubEdge = await page.evaluate(() => {
+        const pane = getComputedStyle(document.querySelector('.epub-pane'));
+        const shell = getComputedStyle(document.querySelector('.epub-reader-shell'));
+        const nav = getComputedStyle(document.querySelector('.epub-navigation'));
+        const spacer = document.querySelector('.epub-header-spacer');
+        return {
+          paneRadius: pane.borderTopLeftRadius,
+          paneBorder: pane.borderTopWidth,
+          paneShadow: pane.boxShadow,
+          shellRadius: shell.borderTopLeftRadius,
+          shellBorder: shell.borderTopWidth,
+          navBg: nav.backgroundColor,
+          spacerBg: spacer ? getComputedStyle(spacer).backgroundColor : null,
+          spacerWidth: spacer ? spacer.getBoundingClientRect().width : 0,
+        };
+      });
+      assert.equal(epubEdge.paneRadius, '0px', name + ' removes .epub-pane rounded frame');
+      assert.equal(epubEdge.paneBorder, '0px', name + ' removes .epub-pane border');
+      assert.equal(epubEdge.paneShadow, 'none', name + ' removes .epub-pane shadow');
+      assert.equal(epubEdge.shellRadius, '0px', name + ' removes .epub-reader-shell rounded frame');
+      assert.equal(epubEdge.shellBorder, '0px', name + ' removes .epub-reader-shell border');
+      assert.equal(epubEdge.navBg, 'rgba(0, 0, 0, 0)', name + ' keeps .epub-navigation transparent');
+      assert.equal(epubEdge.spacerBg, 'rgba(0, 0, 0, 0)', name + ' keeps EPUB middle gap transparent');
+      assert.ok(epubEdge.spacerWidth > 0, name + ' keeps EPUB middle gap width > 0');
+    } else {
       assert.equal(await page.locator('.epub-reader-shell').evaluate(shell => {
         const css = getComputedStyle(shell), viewer = shell.querySelector('.epub-viewer'), inner = getComputedStyle(viewer);
         return css.padding === '0px' && css.backgroundColor === inner.backgroundColor && inner.borderTopWidth === '0px';
@@ -358,6 +477,8 @@ test('themes persist, share reader colors and preserve editing history, PDF pape
     if (custom.includes(name)) await screenshot(page, name + '-epub');
 
   }
+  assert.deepEqual(epubViewerSizes['liquid-glass-light'], epubViewerSizes.constructivist, 'liquid-glass-light preserves exact .epub-viewer dimensions');
+  assert.deepEqual(epubViewerSizes['liquid-glass-dark'], epubViewerSizes.constructivist, 'liquid-glass-dark preserves exact .epub-viewer dimensions');
   await resizeWindow(page, 960, 640);
   for (const name of custom) {
     await chooseTheme(page, name); await closeSettings(page);
@@ -385,7 +506,7 @@ test('themes persist, share reader colors and preserve editing history, PDF pape
   await page.emulateMedia({ colorScheme: 'dark' });
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'constructivist', 'explicit palette ignores system changes');
   assert.equal(await page.getByRole('button', { name: '跟随系统', exact: true }).count(), 1);
-  assert.equal(await page.locator('.theme-options button').count(), 6);
+  assert.equal(await page.locator('.theme-options button').count(), 5);
   await page.emulateMedia({ colorScheme: 'light' });
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'constructivist');
   await page.getByRole('button', { name: '跟随系统', exact: true }).click();
@@ -397,6 +518,60 @@ test('themes persist, share reader colors and preserve editing history, PDF pape
   assert.equal(await page.evaluate(() => localStorage.getItem('zhaoye-theme')), 'system', 'system remains a preference across restart');
   await page.emulateMedia({ colorScheme: 'light' });
   await page.waitForFunction(() => document.documentElement.dataset.theme === 'constructivist');
+  await chooseTheme(page, 'liquid-glass-light');
+  await page.getByRole('button', { name: '跟随系统', exact: true }).click();
+  assert.equal(await page.evaluate(() => localStorage.getItem('zhaoye-theme')), 'liquid-glass-system');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.waitForFunction(() => document.documentElement.dataset.theme === 'liquid-glass-dark');
+  assert.equal(await page.getByRole('button', { name: '跟随系统', exact: true }).getAttribute('aria-pressed'), 'true');
+  await page.reload(); await page.locator('.topbar').waitFor(); await openSettings(page);
+  assert.equal(await page.evaluate(() => localStorage.getItem('zhaoye-theme')), 'liquid-glass-system', 'liquid-glass-system remains across restart');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.waitForFunction(() => document.documentElement.dataset.theme === 'liquid-glass-light');
+
+  const tileBoxes = await page.locator('.theme-options button').evaluateAll(buttons => buttons.map(button => {
+    const rect = button.getBoundingClientRect();
+    return { width: rect.width, height: rect.height };
+  }));
+  assert.equal(tileBoxes.length, 5);
+  assert.ok(Math.max(...tileBoxes.map(b => b.width)) - Math.min(...tileBoxes.map(b => b.width)) <= 2, 'all 5 theme cards share equal width');
+  assert.ok(Math.max(...tileBoxes.map(b => b.height)) - Math.min(...tileBoxes.map(b => b.height)) <= 2, 'all 5 theme cards share equal height');
+
+  await page.locator('.settings-system-pair').waitFor();
+  const lightGroup = page.getByRole('radiogroup', { name: '日间模式主题' });
+  const darkGroup = page.getByRole('radiogroup', { name: '夜间模式主题' });
+  assert.equal(await lightGroup.getByRole('radio').count(), 3);
+  assert.equal(await darkGroup.getByRole('radio').count(), 2);
+  const pairBoxes = await page.locator('.system-pair-options button').evaluateAll(buttons => buttons.map(button => {
+    const rect = button.getBoundingClientRect();
+    return { width: rect.width, height: rect.height };
+  }));
+  assert.equal(pairBoxes.length, 5);
+  assert.ok(Math.max(...pairBoxes.map(b => b.width)) - Math.min(...pairBoxes.map(b => b.width)) <= 2, 'day/night theme pills share equal width');
+  assert.ok(Math.max(...pairBoxes.map(b => b.height)) - Math.min(...pairBoxes.map(b => b.height)) <= 2, 'day/night theme pills share equal height');
+  await lightGroup.getByRole('radio', { name: '温润宣纸', exact: true }).click();
+  await page.waitForFunction(() => document.documentElement.dataset.theme === 'constructivist-paper');
+  await darkGroup.getByRole('radio', { name: '液态玻璃·暗', exact: true }).click();
+  const expandedSettingsDay = await page.locator('.settings-popover').boundingBox();
+  assert.ok(expandedSettingsDay.x >= 0 && expandedSettingsDay.y >= 0 && expandedSettingsDay.y + expandedSettingsDay.height <= compactViewport.height, 'expanded Day/Night selector fits in 960x640');
+  await screenshot(page, 'settings-system-day-paper');
+
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.waitForFunction(() => document.documentElement.dataset.theme === 'liquid-glass-dark');
+  const expandedSettingsNight = await page.locator('.settings-popover').boundingBox();
+  assert.ok(expandedSettingsNight.x >= 0 && expandedSettingsNight.y >= 0 && expandedSettingsNight.y + expandedSettingsNight.height <= compactViewport.height, 'expanded Liquid Glass Day/Night selector fits in 960x640');
+  await screenshot(page, 'settings-system-night-liquid-dark');
+
+  await page.reload(); await page.locator('.topbar').waitFor(); await openSettings(page);
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'liquid-glass-dark', 'custom night theme persists across restart');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.waitForFunction(() => document.documentElement.dataset.theme === 'constructivist-paper');
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'constructivist-paper', 'custom day theme persists across restart');
+  await page.evaluate(() => {
+    localStorage.removeItem('zhaoye-theme-system-light');
+    localStorage.removeItem('zhaoye-theme-system-dark');
+  });
+
   for (const name of custom) {
     await chooseTheme(page, name); await closeSettings(page);
     await page.reload(); await page.locator('.topbar').waitFor(); await openSettings(page);
