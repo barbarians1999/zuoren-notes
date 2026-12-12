@@ -96,6 +96,11 @@ async function main() {
       const mac = JSON.parse(text), dmg = cloud.assets.find(item => item.name === mac.dmg.name);
       checkMac(mac, dmg, architecture, version, sourceCommit); macReports.push(mac);
       expected.push({ name: asset.name, size: asset.size, digest: asset.digest }, { name: dmg.name, size: dmg.size, digest: dmg.digest });
+      if (mac.zip) {
+        const zip = cloud.assets.find(item => item.name === mac.zip.name);
+        if (!zip || zip.size !== mac.zip.bytes || zip.digest !== 'sha256:' + mac.zip.sha256) throw Error('Mac zip asset mismatch: ' + mac.zip.name);
+        expected.push({ name: zip.name, size: zip.size, digest: zip.digest });
+      }
     }
   }
   await checkPublication(api, { releaseId: cloud.id, tag, sourceCommit, assets: expected, publicRelease: false });

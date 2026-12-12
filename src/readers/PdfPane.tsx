@@ -27,7 +27,7 @@ import { PdfBitmapCache, pdfBitmapCacheKey } from './pdfBitmapCache';
 import { PdfRenderQueue } from './pdfRenderQueue';
 import { createPdfRangeTransport } from './pdfRangeTransport';
 import { AnnotationCommentEditor } from './AnnotationCommentEditor';
-import { GlassButtonGroup, GlassButtonGroupItem, LiquidGlassSurface, useLiquidGlass } from '../ui/liquidGlass';
+import { LiquidGlassSurface, useLiquidGlass } from '../ui/liquidGlass';
 
 const EMPTY_ANNOTATIONS: PdfAnnotation[] = [];
 type PdfBookmark = { page: number; left: number | null; top: number | null };
@@ -692,11 +692,12 @@ export function PdfPane({ dark, pdf, page, setPage, scale, setScale, fullscreen,
     {pdf && headerTarget && <div data-glass-host={liquidGlass ? '' : undefined} className="document-tab active reader-tab pdf-doc-pill" title={pdf.path}><LiquidGlassSurface variant="bar" /><FileText size={13}/><span className="tab-file-name">{pdf.name}</span>{pdf.meta.annotations.length > 0 && <span className="pdf-annotation-badge" title={`${pdf.meta.annotations.length} 处标注`}>{pdf.meta.annotations.length}</span>}</div>}
     <span className="toolbar-spacer"/>
     {liquidGlass ? (
-      <GlassButtonGroup size="sm" material="clear" className="pdf-top-actions" aria-label="PDF 顶部操作">
-        <GlassButtonGroupItem className="icon-button" aria-label="在 PDF 中查找" title="在 PDF 中查找（Ctrl+F）" onClick={toggleSearch}><Search size={16}/></GlassButtonGroupItem>
-        {!fullscreen && <GlassButtonGroupItem className="icon-button" aria-pressed={false} title="进入全屏阅读" aria-label="进入全屏阅读" onClick={onToggleFullscreen}><Maximize2 size={16}/></GlassButtonGroupItem>}
-        <GlassButtonGroupItem data-pdf-outline-toggle className={'icon-button' + (showToc ? ' active' : '')} aria-pressed={showToc} aria-expanded={showToc} aria-label={showToc ? '收起 PDF 大纲' : '展开 PDF 大纲'} title={pdf ? `${pdf.name}\n${showToc ? '收起大纲' : '展开大纲'}` : '展开大纲'} onClick={() => setShowToc(value => !value)}><List size={16}/></GlassButtonGroupItem>
-      </GlassButtonGroup>
+      <div data-glass-host="" className="pdf-top-actions" role="group" aria-label="PDF 顶部操作">
+        <LiquidGlassSurface variant="bar" />
+        <button ref={searchTrigger} type="button" className="icon-button" aria-label="在 PDF 中查找" title="在 PDF 中查找（Ctrl+F）" onClick={toggleSearch}><Search size={16}/></button>
+        {!fullscreen && <button type="button" className="icon-button" aria-pressed={false} title="进入全屏阅读" aria-label="进入全屏阅读" onClick={onToggleFullscreen}><Maximize2 size={16}/></button>}
+        <button type="button" data-pdf-outline-toggle className={'icon-button' + (showToc ? ' active' : '')} aria-pressed={showToc} aria-expanded={showToc} aria-label={showToc ? '收起 PDF 大纲' : '展开 PDF 大纲'} title={pdf ? `${pdf.name}\n${showToc ? '收起大纲' : '展开大纲'}` : '展开大纲'} onClick={() => setShowToc(value => !value)}><List size={16}/></button>
+      </div>
     ) : (
       <div className="pdf-top-actions">
         <button ref={searchTrigger} className="icon-button" aria-label="在 PDF 中查找" title="在 PDF 中查找（Ctrl+F）" onClick={toggleSearch}><Search size={16}/></button>

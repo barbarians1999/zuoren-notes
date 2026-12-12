@@ -150,6 +150,7 @@ export interface Settings {
   recentFiles: string[];
   roots: string[];
   rootDirectories?: Record<string, string>;
+  appearanceTheme?: string;
   warning?: string;
   settingsReadFailed?: boolean;
   window?: { x?: number; y?: number; width?: number; height?: number };
@@ -246,8 +247,53 @@ export interface OcrProgress {
   message?: string;
 }
 
+export interface AppUpdateAsset {
+  name: string;
+  url: string;
+  size: number;
+  sha256: string | null;
+  kind: 'win-installer' | 'mac-zip' | 'mac-dmg';
+}
+
+export interface AppUpdateCheckResult {
+  status: 'up-to-date' | 'available' | 'error';
+  currentVersion: string;
+  latestVersion?: string;
+  releaseNotes?: string;
+  releaseUrl?: string;
+  publishedAt?: string;
+  asset?: AppUpdateAsset;
+  message?: string;
+}
+
+export interface AppUpdateProgress {
+  receivedBytes: number;
+  totalBytes: number;
+  percent: number;
+}
+
+export interface AppUpdateDownloadResult {
+  status: 'downloaded' | 'cancelled' | 'error';
+  version?: string;
+  filePath?: string;
+  assetKind?: 'win-installer' | 'mac-zip' | 'mac-dmg';
+  message?: string;
+}
+
+export interface AppUpdateInstallResult {
+  status: 'launching-installer' | 'installing-relaunch' | 'manual-required' | 'opened-dmg' | 'error';
+  filePath?: string;
+  appPath?: string;
+  message?: string;
+}
+
 export interface ReaderApi {
-  getAppInfo(): Promise<{ name: string; version: string }>;
+  getAppInfo(): Promise<{ name: string; version: string; platform?: string; arch?: string; isPackaged?: boolean }>;
+  checkForUpdates?(): Promise<AppUpdateCheckResult>;
+  downloadUpdate?(): Promise<AppUpdateDownloadResult>;
+  cancelUpdateDownload?(): Promise<boolean>;
+  installUpdate?(): Promise<AppUpdateInstallResult>;
+  onUpdateProgress?(listener: (progress: AppUpdateProgress) => void): () => void;
   getLaunchItems(): Promise<{ root?: string; files: WorkspaceFile[] }>;
   listWorkspace(root: string): Promise<{ files: WorkspaceFile[]; truncated: boolean }>;
   listDirectory(input: { root: string; directory: string }): Promise<DirectoryListing>;
@@ -302,6 +348,7 @@ export interface ReaderApi {
   onOpenLaunchItems(listener: (items: { root?: string; files: WorkspaceFile[] }) => void): () => void;
   onWindowState(listener: (state: { maximized: boolean; fullscreen: boolean }) => void): () => void;
   onRefreshNote(listener: () => void): () => void;
+  onAppCommand?(listener: (command: string) => void): () => void;
   onAppClosing(listener: () => void): () => void;
   confirmClose(): void;
 }

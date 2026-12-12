@@ -74,6 +74,7 @@ jobs:
           name: macos-${{ matrix.arch }}
           path: |
             releases/macos/${{ matrix.arch }}/*.dmg
+            releases/macos/${{ matrix.arch }}/*.zip
             releases/macos/${{ matrix.arch }}/*-VALIDATION.json
           if-no-files-found: error
           retention-days: 1

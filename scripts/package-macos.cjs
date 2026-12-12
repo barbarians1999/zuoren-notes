@@ -71,6 +71,9 @@ async function main() {
       execFileSync('codesign',['--verify','--deep','--strict',app],{stdio:'inherit'});
     },
   }});
+  const appBundle = path.join(output, architecture === 'arm64' ? 'mac-arm64' : 'mac', `${manifest.productName}.app`);
+  const zipPath = path.join(output, `ZuorenNotes-${manifest.version}-macOS-${architecture}.zip`);
+  execFileSync('ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', appBundle, zipPath], { stdio: 'inherit' });
   console.log(`MACOS_PACKAGE_OUTPUT=${output}`);
 }
 main().catch(error=>{console.error(error);process.exitCode=1;});

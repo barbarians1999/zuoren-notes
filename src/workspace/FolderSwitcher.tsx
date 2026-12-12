@@ -39,7 +39,7 @@ export function FolderSwitcher({
   const [position, setPosition] = useState({ left: 16, top: 108, maxHeight: 360 });
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const reducedMotion = useContext(ReducedMotionContext);
-  const { active: liquidGlass, dark: liquidDark } = useLiquidGlass();
+  const { active: liquidGlass, dark: liquidDark, reducedTransparency } = useLiquidGlass();
   const [highlightedPath, setHighlightedPath] = useState<string | null>(null);
   const motion = usePanelMotion(open, reducedMotion, 'down', () => triggerRef.current, 'scale', {
     enter: '--motion-overlay',
@@ -179,18 +179,16 @@ export function FolderSwitcher({
         <div className="folder-switcher-row">
           <button
             type="button"
-            data-glass-host={liquidGlass ? '' : undefined}
             className="folder-switcher-trigger empty-root-trigger"
             aria-label="添加文件夹"
             title="添加文件夹"
             disabled={disabled}
             onClick={() => onAddRoot()}
           >
-            <LiquidGlassSurface variant="bar" pull />
             <FolderOpen size={14} strokeWidth={liquidGlass ? 1.65 : 2} className="ws-folder-icon" />
             <span className="ws-name">添加文件夹…</span>
           </button>
-          {liquidGlass ? (
+          {liquidGlass && !reducedTransparency ? (
             <GlassButton
               material="tinted"
               size="sm"
@@ -229,7 +227,6 @@ export function FolderSwitcher({
         <button
           ref={triggerRef}
           type="button"
-          data-glass-host={liquidGlass ? '' : undefined}
           className={'folder-switcher-trigger' + (open ? ' open' : '')}
           aria-haspopup="listbox"
           aria-expanded={open}
@@ -238,13 +235,12 @@ export function FolderSwitcher({
           disabled={disabled}
           onClick={() => setOpen(value => !value)}
         >
-          <LiquidGlassSurface variant="bar" pull />
           <FolderOpen size={14} strokeWidth={liquidGlass ? 1.65 : 2} className="ws-folder-icon" />
           <span className="ws-name">{displayName}</span>
           {items.length > 1 && <span className="ws-count" aria-label={`共 ${items.length} 个文件夹`}>{items.length}</span>}
           <ChevronDown size={13} className="ws-chevron" />
         </button>
-        {liquidGlass ? (
+        {liquidGlass && !reducedTransparency ? (
           <GlassButton
             material="tinted"
             size="sm"
@@ -275,18 +271,15 @@ export function FolderSwitcher({
         <div className="folder-navigation">
           <button
             {...(directory.parent ? fileMoveTargetProps(directory.parent) : {})}
-            data-glass-host={liquidGlass ? '' : undefined}
             type="button"
             className="folder-back"
             aria-label="返回上一级文件夹"
             title="返回上一级"
             onClick={() => directory.parent && onNavigate(directory.parent, 'exit')}
           >
-            <LiquidGlassSurface variant="bar" blur={4} />
             <ArrowLeft size={15} />
           </button>
-          <div data-glass-host={liquidGlass ? '' : undefined} className="folder-address" aria-label="当前文件夹地址" title={directory.directory}>
-            <LiquidGlassSurface variant="bar" blur={4} />
+          <div className="folder-address" aria-label="当前文件夹地址" title={directory.directory}>
             <div className="folder-crumbs">
               {directory.breadcrumbs.map((crumb, index) => (
                 <React.Fragment key={crumb.path}>

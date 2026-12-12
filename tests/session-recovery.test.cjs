@@ -58,7 +58,7 @@ async function startup(f, launch, settings = { session: f.session }) {
     setSessionReady: value => { ready = value; }, setMessage: value => { state.message = typeof value === 'function' ? value(state.message) : value; },
     setFiles: value => { state.files = typeof value === 'function' ? value(state.files) : value; },
     loadDirectory: async () => {}, setRoot: () => {}, setRootState: () => {}, setRoots: () => {}, setRootDirectories: () => {},
-    rootDirectoriesRef: { current: {} }, settingsLoadedRef: { current: false }, mergeFolderRoot, resolveRootDirectory,
+    rootDirectoriesRef: { current: {} }, settingsLoadedRef: { current: false }, resolvedThemeRef: { current: undefined }, mergeFolderRoot, resolveRootDirectory,
     setSidebar: () => {}, setSplitAt: () => {}, setScrollMemory: () => {},
     setLayout: () => {}, setActiveSurface: () => {}, releaseMutationBarrier: () => {} };
   vm.createContext(context);

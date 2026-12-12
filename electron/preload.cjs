@@ -10,6 +10,10 @@ ipcRenderer.on('open-launch-items', (_event, items) => {
 const api = {
   getLaunchItems: () => invoke('get-launch-items'),
   getAppInfo: () => invoke('get-app-info'),
+  checkForUpdates: () => invoke('check-for-updates'),
+  downloadUpdate: () => invoke('download-update'),
+  cancelUpdateDownload: () => invoke('cancel-update-download'),
+  installUpdate: () => invoke('install-update'),
   listWorkspace: root => invoke('list-workspace', root),
   listDirectory: input => invoke('list-directory', input),
   chooseWorkspace: () => invoke('choose-workspace'),
@@ -64,6 +68,11 @@ const api = {
     ipcRenderer.on('ocr-progress', wrapped);
     return () => ipcRenderer.removeListener('ocr-progress', wrapped);
   },
+  onUpdateProgress: listener => {
+    const wrapped = (_event, progress) => listener(progress);
+    ipcRenderer.on('update-progress', wrapped);
+    return () => ipcRenderer.removeListener('update-progress', wrapped);
+  },
   onAppClosing: listener => {
     const wrapped = () => listener();
     ipcRenderer.on('app-closing', wrapped);
@@ -83,6 +92,11 @@ const api = {
     const wrapped = () => listener();
     ipcRenderer.on('refresh-note-request', wrapped);
     return () => ipcRenderer.removeListener('refresh-note-request', wrapped);
+  },
+  onAppCommand: listener => {
+    const wrapped = (_event, command) => listener(command);
+    ipcRenderer.on('app-command', wrapped);
+    return () => ipcRenderer.removeListener('app-command', wrapped);
   },
   confirmClose: () => ipcRenderer.send('confirm-close'),
 };

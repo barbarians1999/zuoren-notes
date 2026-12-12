@@ -35,12 +35,14 @@ export type LiquidGlassState = {
   active: boolean;
   dark: boolean;
   reducedMotion: boolean;
+  reducedTransparency: boolean;
 };
 
 export const LiquidGlassContext = createContext<LiquidGlassState>({
   active: false,
   dark: false,
   reducedMotion: false,
+  reducedTransparency: false,
 });
 
 export function useLiquidGlass(): LiquidGlassState {
@@ -121,6 +123,8 @@ export function useFloatingGlassOptics(variant: 'bar' | 'dock' | 'popover' | 'me
         saturation: 1.45,
         refraction: 1.12,
         dispersion: 0.16,
+        frostMix: 0.90,
+        frostEdge: 1.10,
         mirror: 0.88,
         light: 0.96,
         cursorLight: true,
@@ -134,7 +138,7 @@ export function useFloatingGlassOptics(variant: 'bar' | 'dock' | 'popover' | 'me
         tintColor: dark ? '#141924' : '#f8fafc',
         dark: {
           tintColor: '#141924',
-          tint: 0.66,
+          tint: 0.80,
           borderColor: '#ffffff',
           borderAlpha: 0.22,
           outlineColor: '#000000',
@@ -146,6 +150,8 @@ export function useFloatingGlassOptics(variant: 'bar' | 'dock' | 'popover' | 'me
       saturation: 1.38,
       refraction: 1.0,
       dispersion: 0.12,
+      frostMix: 0.90,
+      frostEdge: 1.10,
       mirror: 0.84,
       light: 0.92,
       cursorLight: true,
@@ -159,7 +165,7 @@ export function useFloatingGlassOptics(variant: 'bar' | 'dock' | 'popover' | 'me
       tintColor: dark ? '#141924' : '#f8fafc',
       dark: {
         tintColor: '#141924',
-        tint: 0.66,
+        tint: 0.78,
         borderColor: '#ffffff',
         borderAlpha: 0.22,
         outlineColor: '#000000',
@@ -188,21 +194,21 @@ export function LiquidGlassSurface({
   live?: boolean;
   optics?: GlassOptics;
 }) {
-  const { active, dark, reducedMotion } = useLiquidGlass();
+  const { active, dark, reducedMotion, reducedTransparency } = useLiquidGlass();
   const baseOptics = useFloatingGlassOptics(variant);
   const mergedOptics = useMemo(
     () => (optics ? { ...baseOptics, ...optics } : baseOptics),
     [baseOptics, optics],
   );
 
-  if (!active) return null;
+  if (!active || reducedTransparency) return null;
 
-  const resolvedBlur = blur ?? (variant === 'menu' || variant === 'popover' ? 11 : variant === 'dock' ? 5 : 6);
+  const resolvedBlur = blur ?? (variant === 'menu' || variant === 'popover' ? 12 : 14);
   const resolvedTint = tint ?? (
-    variant === 'menu' ? (dark ? 0.70 : 0.68)
-      : variant === 'popover' ? (dark ? 0.72 : 0.70)
-        : variant === 'dock' ? (dark ? 0.66 : 0.52)
-          : dark ? 0.66 : 0.56
+    variant === 'menu' ? (dark ? 0.74 : 0.72)
+      : variant === 'popover' ? (dark ? 0.78 : 0.76)
+        : variant === 'dock' ? (dark ? 0.80 : 0.78)
+          : dark ? 0.78 : 0.76
   );
 
   return (

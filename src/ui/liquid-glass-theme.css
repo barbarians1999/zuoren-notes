@@ -9,11 +9,11 @@
   --control-radius: 12px;
   --row-radius: 8px;
   --card-radius: 20px;
-  --glass-bg: rgba(248, 250, 255, 0.78);
-  --glass-bg-strong: rgba(255, 255, 255, 0.90);
-  --liquid-glass-bg: rgba(248, 250, 255, 0.70);
+  --glass-bg: rgba(248, 250, 255, 0.84);
+  --glass-bg-strong: rgba(255, 255, 255, 0.94);
+  --liquid-glass-bg: rgba(248, 250, 255, 0.78);
   --liquid-glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.65) 0%, rgba(255, 255, 255, 0.16) 100%);
-  --liquid-glass-blur: blur(16px) saturate(1.4);
+  --liquid-glass-blur: blur(24px) saturate(1.45);
   --glass-border: rgba(255, 255, 255, 0.65);
   --glass-edge: rgba(20, 28, 46, 0.12);
   --glass-shadow: 0 8px 24px rgba(18, 28, 48, 0.08), 0 1px 3px rgba(18, 28, 48, 0.05);
@@ -39,11 +39,11 @@
 }
 
 .app[data-theme="liquid-glass-dark"] {
-  --glass-bg: rgba(24, 29, 42, 0.78);
-  --glass-bg-strong: rgba(28, 34, 48, 0.90);
-  --liquid-glass-bg: rgba(26, 32, 46, 0.68);
+  --glass-bg: rgba(24, 29, 42, 0.84);
+  --glass-bg-strong: rgba(28, 34, 48, 0.94);
+  --liquid-glass-bg: rgba(24, 30, 44, 0.80);
   --liquid-glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.02) 100%);
-  --liquid-glass-blur: blur(18px) saturate(1.45);
+  --liquid-glass-blur: blur(24px) saturate(1.45);
   --glass-border: rgba(255, 255, 255, 0.16);
   --glass-edge: rgba(255, 255, 255, 0.12);
   --glass-shadow: 0 10px 28px rgba(0, 0, 0, 0.42), 0 2px 6px rgba(0, 0, 0, 0.24);
@@ -52,7 +52,7 @@
   --card-bg: rgba(20, 23, 31, 0.94);
   --card-border: rgba(255, 255, 255, 0.11);
   --card-shadow: 0 16px 42px rgba(0, 0, 0, 0.46), 0 3px 10px rgba(0, 0, 0, 0.28);
-  --coral-grad: linear-gradient(180deg, #d85a46 0%, #b84130 100%);
+  --coral-grad: linear-gradient(180deg, #c94a38 0%, #ad3928 100%);
   --coral-glow: 0 4px 14px rgba(201, 76, 58, 0.36);
   --pill-hover: rgba(255, 255, 255, 0.09);
   --rail-icon: #d5dce8;
@@ -111,6 +111,7 @@
 
 .app[data-theme^="liquid-glass"] .topbar :is(
   .sidebar-toggle,
+  .layout-tabs-island,
   .layout-tabs,
   .pdf-doc-pill,
   .pdf-top-actions,
@@ -152,22 +153,43 @@
   color: var(--rail-icon);
 }
 
-.app[data-theme^="liquid-glass"] .topbar .layout-tabs.lg-layout-tabs {
+.app[data-theme^="liquid-glass"] .topbar .layout-tabs-island {
+  position: relative;
   flex: 1;
   min-width: 0;
   height: 38px;
-  padding: 3px;
-  gap: 3px;
   border-radius: 999px;
   border: 1px solid var(--glass-border);
   background: var(--liquid-glass-bg);
   backdrop-filter: var(--liquid-glass-blur);
   box-shadow: var(--glass-shadow);
+  display: inline-flex;
+  align-items: center;
+  overflow: visible;
+}
+
+.app[data-theme^="liquid-glass"][data-sidebar="closed"] .topbar .layout-tabs-island {
+  flex: none;
+  min-width: 176px;
+}
+
+.app[data-theme^="liquid-glass"] .topbar .layout-tabs.lg-layout-tabs {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  padding: 3px;
+  gap: 3px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
+  backdrop-filter: none;
+  box-shadow: none;
 }
 
 .app[data-theme^="liquid-glass"][data-sidebar="closed"] .topbar .layout-tabs.lg-layout-tabs {
-  flex: none;
-  min-width: 176px;
+  width: 100%;
 }
 
 .app[data-theme^="liquid-glass"] .topbar .layout-tabs.lg-layout-tabs [role="radio"] {
@@ -233,13 +255,21 @@
 }
 
 .app[data-theme^="liquid-glass"] .pdf-top-actions {
+  position: relative;
   height: 38px;
   padding: 3px 5px;
   border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  background: var(--liquid-glass-bg);
+  backdrop-filter: var(--liquid-glass-blur);
+  box-shadow: var(--glass-shadow);
   gap: 2px;
+  overflow: visible;
 }
 
 .app[data-theme^="liquid-glass"] .pdf-top-actions button {
+  position: relative;
+  z-index: 1;
   width: 30px;
   min-width: 30px;
   height: 30px;
@@ -256,7 +286,15 @@
 
 .app[data-theme^="liquid-glass"] .pdf-top-actions button[aria-expanded="true"],
 .app[data-theme^="liquid-glass"] .pdf-top-actions button.active {
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  background: linear-gradient(180deg, rgba(18, 28, 48, 0.05) 0%, rgba(18, 28, 48, 0.095) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 0 0 1px rgba(255, 255, 255, 0.60), 0 0.5px 2px rgba(18, 28, 48, 0.06);
+  color: var(--accent);
+}
+
+.app[data-theme="liquid-glass-dark"] .pdf-top-actions button[aria-expanded="true"],
+.app[data-theme="liquid-glass-dark"] .pdf-top-actions button.active {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.07) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 1px 3px rgba(0, 0, 0, 0.22);
   color: var(--accent);
 }
 
@@ -347,13 +385,20 @@
   height: 38px;
   padding: 3px 5px;
   border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  background: var(--liquid-glass-bg);
+  backdrop-filter: var(--liquid-glass-blur);
+  box-shadow: var(--glass-shadow);
   display: inline-flex;
   align-items: center;
   gap: 2px;
   flex: none;
+  overflow: visible;
 }
 
 .app[data-theme^="liquid-glass"] .epub-header-actions button {
+  position: relative;
+  z-index: 1;
   width: 30px;
   min-width: 30px;
   height: 30px;
@@ -370,7 +415,15 @@
 
 .app[data-theme^="liquid-glass"] .epub-header-actions button.active,
 .app[data-theme^="liquid-glass"] .epub-header-actions button[aria-expanded="true"] {
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  background: linear-gradient(180deg, rgba(18, 28, 48, 0.05) 0%, rgba(18, 28, 48, 0.095) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 0 0 1px rgba(255, 255, 255, 0.60), 0 0.5px 2px rgba(18, 28, 48, 0.06);
+  color: var(--accent);
+}
+
+.app[data-theme="liquid-glass-dark"] .epub-header-actions button.active,
+.app[data-theme="liquid-glass-dark"] .epub-header-actions button[aria-expanded="true"] {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.07) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 1px 3px rgba(0, 0, 0, 0.22);
   color: var(--accent);
 }
 
@@ -514,8 +567,8 @@
 }
 
 .app[data-theme^="liquid-glass"] .note-workspace-bar .document-tab > button:last-child {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   margin-right: 3px;
   padding: 0;
   border-radius: 999px;
@@ -578,7 +631,10 @@
   padding: 2px;
   gap: 2px;
   border-radius: 999px;
-  background: var(--pill-hover);
+  border: 0;
+  background: transparent;
+  backdrop-filter: none;
+  box-shadow: none;
 }
 
 .app[data-theme^="liquid-glass"] .note-workspace-bar .workspace-mode-switch.lg-mode-switch [role="radio"] {
@@ -610,7 +666,15 @@
 
 .app[data-theme^="liquid-glass"] .note-workspace-bar .workspace-icon-action.active,
 .app[data-theme^="liquid-glass"] .note-workspace-bar .workspace-icon-action[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  background: linear-gradient(180deg, rgba(18, 28, 48, 0.05) 0%, rgba(18, 28, 48, 0.095) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 0 0 1px rgba(255, 255, 255, 0.60), 0 0.5px 2px rgba(18, 28, 48, 0.06);
+  color: var(--accent);
+}
+
+.app[data-theme="liquid-glass-dark"] .note-workspace-bar .workspace-icon-action.active,
+.app[data-theme="liquid-glass-dark"] .note-workspace-bar .workspace-icon-action[aria-pressed="true"] {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.07) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 1px 3px rgba(0, 0, 0, 0.22);
   color: var(--accent);
 }
 
@@ -660,8 +724,8 @@
     gap: 4px;
   }
   .app[data-theme^="liquid-glass"] .note-workspace-bar .document-tab > button:last-child {
-    width: 20px;
-    height: 20px;
+    width: 24px;
+    height: 24px;
     margin-right: 2px;
   }
   .app[data-theme^="liquid-glass"] .note-header-spacer {
@@ -675,8 +739,8 @@
     gap: 2px;
   }
   .app[data-theme^="liquid-glass"] .note-workspace-bar .compact-note-controls .markdown-save-state {
-    width: 24px;
-    min-width: 24px;
+    width: 28px;
+    min-width: 28px;
     padding: 0;
     justify-content: center;
   }
@@ -687,10 +751,10 @@
     gap: 1px;
   }
   .app[data-theme^="liquid-glass"] .note-workspace-bar .compact-note-controls .workspace-icon-action {
-    width: 26px;
-    min-width: 26px;
-    height: 26px;
-    min-height: 26px;
+    width: 28px;
+    min-width: 28px;
+    height: 28px;
+    min-height: 28px;
   }
   .app[data-theme^="liquid-glass"] .note-workspace-bar .compact-note-controls .workspace-mode-switch.lg-mode-switch {
     height: 28px;
@@ -732,16 +796,16 @@
     gap: 3px;
   }
   .app[data-theme^="liquid-glass"] .note-workspace-bar .document-tab > button:last-child {
-    width: 18px;
-    height: 18px;
+    width: 22px;
+    height: 22px;
     margin-right: 2px;
   }
   .app[data-theme^="liquid-glass"] .note-tab-add-slot .workspace-icon-action,
   .app[data-theme^="liquid-glass"] .note-workspace-bar .compact-note-controls .workspace-icon-action {
-    width: 23px;
-    min-width: 23px;
-    height: 24px;
-    min-height: 24px;
+    width: 26px;
+    min-width: 26px;
+    height: 26px;
+    min-height: 26px;
   }
   .app[data-theme^="liquid-glass"] .note-tab-add-slot .workspace-icon-action svg,
   .app[data-theme^="liquid-glass"] .note-workspace-bar .compact-note-controls .workspace-icon-action svg {
@@ -816,9 +880,10 @@
   padding: 0 8px 0 11px;
   gap: 5px;
   border-radius: 999px;
-  border: 1px solid var(--glass-border);
-  background: var(--liquid-glass-bg);
-  box-shadow: var(--glass-shadow);
+  border: 1px solid color-mix(in srgb, var(--line-strong) 34%, transparent);
+  background: color-mix(in srgb, var(--surface) 76%, transparent);
+  box-shadow: inset 0 1px 2px rgba(18, 28, 48, 0.05);
+  transition: border-color var(--motion-feedback) var(--motion-ease-enter), background-color var(--motion-feedback) var(--motion-ease-enter);
 }
 
 .app[data-theme^="liquid-glass"] .search-scope-switch {
@@ -857,9 +922,15 @@
   height: 34px;
   padding: 0 10px;
   border-radius: 999px;
-  border: 1px solid var(--glass-border);
-  background: var(--liquid-glass-bg);
-  box-shadow: var(--glass-shadow);
+  border: 1px solid color-mix(in srgb, var(--line-strong) 34%, transparent);
+  background: color-mix(in srgb, var(--surface) 76%, transparent);
+  box-shadow: inset 0 1px 2px rgba(18, 28, 48, 0.05);
+  transition: border-color var(--motion-feedback) var(--motion-ease-enter), background-color var(--motion-feedback) var(--motion-ease-enter);
+}
+
+.app[data-theme^="liquid-glass"] .folder-switcher-trigger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border-color: color-mix(in srgb, var(--line-strong) 52%, transparent);
 }
 
 .app[data-theme^="liquid-glass"] .folder-switcher .new-note-action {
@@ -876,9 +947,25 @@
 .app[data-theme^="liquid-glass"] .folder-address {
   height: 28px;
   border-radius: 999px;
-  border: 1px solid var(--glass-border);
-  background: var(--liquid-glass-bg);
-  box-shadow: var(--glass-shadow);
+  border: 1px solid color-mix(in srgb, var(--line-strong) 34%, transparent);
+  background: color-mix(in srgb, var(--surface) 76%, transparent);
+  box-shadow: inset 0 1px 2px rgba(18, 28, 48, 0.05);
+}
+
+.app[data-theme^="liquid-glass"] .folder-back:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border-color: color-mix(in srgb, var(--line-strong) 52%, transparent);
+}
+
+.app[data-theme="liquid-glass-dark"] :is(.search, .folder-switcher-trigger, .folder-back, .folder-address) {
+  border-color: rgba(255, 255, 255, 0.11);
+  background: rgba(255, 255, 255, 0.065);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.24);
+}
+
+.app[data-theme="liquid-glass-dark"] :is(.folder-switcher-trigger, .folder-back):hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.105);
+  border-color: rgba(255, 255, 255, 0.18);
 }
 
 .app[data-theme^="liquid-glass"] .folder-switcher .folder-back {
@@ -991,6 +1078,23 @@
   color: var(--accent);
 }
 
+.app[data-theme^="liquid-glass"] .ws-pop-add {
+  border-radius: 12px;
+  border: 1px solid transparent;
+  transition: background-color var(--motion-feedback) var(--motion-ease-enter), border-color var(--motion-feedback) var(--motion-ease-enter), box-shadow var(--motion-feedback) var(--motion-ease-enter);
+}
+
+.app[data-theme^="liquid-glass"] .ws-pop-add:hover {
+  background: var(--pill-hover);
+  border-color: color-mix(in srgb, var(--glass-border) 74%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.62);
+}
+
+.app[data-theme="liquid-glass-dark"] .ws-pop-add:hover {
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+
 .app[data-theme^="liquid-glass"] .file-list {
   margin: 0 -8px;
   padding: 4px 8px 14px;
@@ -1071,9 +1175,9 @@
   width: 36px;
   min-width: 36px;
   height: 21px;
-  padding: 0 7px;
+  padding: 0 4px;
   border-radius: 7px;
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 640;
   letter-spacing: 0.02em;
   display: inline-grid;
@@ -1094,9 +1198,9 @@
 
 .app[data-theme^="liquid-glass"] .file-icon.epub {
   width: auto;
-  min-width: 36px;
-  padding: 0 5px;
-  font-size: 9.5px;
+  min-width: 40px;
+  padding: 0 6px;
+  font-size: 10.5px;
   letter-spacing: 0.01em;
   background: color-mix(in srgb, var(--epub-icon-text) 10%, transparent);
   border: 1px solid color-mix(in srgb, var(--epub-icon-text) 20%, transparent);
@@ -1126,26 +1230,62 @@
 }
 
 .app[data-theme^="liquid-glass"] .pdf-canvas-wrap {
-  --pdf-fade-top: 54px;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0px, #000 var(--pdf-fade-top), #000 calc(100% - 42px), transparent 100%);
-  mask-image: linear-gradient(to bottom, transparent 0px, #000 var(--pdf-fade-top), #000 calc(100% - 42px), transparent 100%);
+  --pdf-fade-top: 76px;
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0px,
+    rgba(0, 0, 0, 0.08) 28px,
+    #000 var(--pdf-fade-top),
+    #000 calc(100% - 56px),
+    rgba(0, 0, 0, 0.12) calc(100% - 14px),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0px,
+    rgba(0, 0, 0, 0.08) 28px,
+    #000 var(--pdf-fade-top),
+    #000 calc(100% - 56px),
+    rgba(0, 0, 0, 0.12) calc(100% - 14px),
+    transparent 100%
+  );
 }
 
 .app[data-theme^="liquid-glass"] .pdf-canvas-wrap[data-h-scroll="true"] {
   -webkit-mask-image:
-    linear-gradient(to bottom, transparent 0px, #000 var(--pdf-fade-top), #000 calc(100% - 42px), transparent calc(100% - 10px), #000 calc(100% - 10px), #000 100%),
+    linear-gradient(
+      to bottom,
+      transparent 0px,
+      rgba(0, 0, 0, 0.08) 28px,
+      #000 var(--pdf-fade-top),
+      #000 calc(100% - 56px),
+      rgba(0, 0, 0, 0.12) calc(100% - 14px),
+      transparent calc(100% - 10px),
+      #000 calc(100% - 10px),
+      #000 100%
+    ),
     linear-gradient(to right, transparent 0px, #000 14px, #000 calc(100% - 26px), transparent calc(100% - 10px), #000 calc(100% - 10px), #000 100%);
   -webkit-mask-composite: source-in;
   mask-image:
-    linear-gradient(to bottom, transparent 0px, #000 var(--pdf-fade-top), #000 calc(100% - 42px), transparent calc(100% - 10px), #000 calc(100% - 10px), #000 100%),
+    linear-gradient(
+      to bottom,
+      transparent 0px,
+      rgba(0, 0, 0, 0.08) 28px,
+      #000 var(--pdf-fade-top),
+      #000 calc(100% - 56px),
+      rgba(0, 0, 0, 0.12) calc(100% - 14px),
+      transparent calc(100% - 10px),
+      #000 calc(100% - 10px),
+      #000 100%
+    ),
     linear-gradient(to right, transparent 0px, #000 14px, #000 calc(100% - 26px), transparent calc(100% - 10px), #000 calc(100% - 10px), #000 100%);
   mask-composite: intersect;
 }
 
 .app[data-theme^="liquid-glass"] .continuous-pdf {
-  padding-top: 64px;
+  padding-top: 76px;
   padding-bottom: 96px;
-  scroll-padding-top: 72px;
+  scroll-padding-top: 82px;
 }
 
 .app[data-theme^="liquid-glass"] .pdf-page-slot {
@@ -1232,22 +1372,22 @@
 
 .app[data-theme^="liquid-glass"] .note-content::before {
   top: 0;
-  height: 58px;
+  height: 68px;
   background: linear-gradient(
     to bottom,
     var(--surface) 0%,
-    color-mix(in srgb, var(--surface) 88%, transparent) 52%,
+    color-mix(in srgb, var(--surface) 92%, transparent) 58%,
     transparent 100%
   );
 }
 
 .app[data-theme^="liquid-glass"] .note-content::after {
   bottom: 0;
-  height: 54px;
+  height: 66px;
   background: linear-gradient(
     to top,
     var(--surface) 0%,
-    color-mix(in srgb, var(--surface) 82%, transparent) 48%,
+    color-mix(in srgb, var(--surface) 92%, transparent) 55%,
     transparent 100%
   );
 }
@@ -1309,14 +1449,17 @@
   border-top: 0;
   border: 1px solid var(--glass-border);
   border-radius: 999px;
-  background: var(--liquid-glass-bg);
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  -webkit-backdrop-filter: blur(22px) saturate(1.4);
+  backdrop-filter: blur(22px) saturate(1.4);
   box-shadow: var(--glass-shadow);
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
 
 .app[data-theme="liquid-glass-dark"] .note-foot {
-  color: rgba(237, 240, 245, 0.82);
+  background: color-mix(in srgb, var(--surface) 84%, transparent);
+  color: rgba(237, 240, 245, 0.88);
 }
 
 .app[data-theme^="liquid-glass"] .note-pane:has(.note-body > .note-outline[aria-hidden="false"]) > .note-foot {
@@ -1336,11 +1479,13 @@
 
 .app[data-theme^="liquid-glass"] :is(.note-outline, .pdf-outline, .epub-outline) .outline-location-marker {
   left: 6px;
+  opacity: 0;
 }
 
 .app[data-theme^="liquid-glass"] :is(.note-outline, .pdf-outline, .epub-outline) button {
-  border-radius: var(--row-radius);
-  transition: background-color var(--motion-feedback) var(--motion-ease-enter), color var(--motion-feedback) var(--motion-ease-enter);
+  border-radius: 10px;
+  border: 1px solid transparent;
+  transition: background-color var(--motion-feedback) var(--motion-ease-enter), border-color var(--motion-feedback) var(--motion-ease-enter), box-shadow var(--motion-feedback) var(--motion-ease-enter), color var(--motion-feedback) var(--motion-ease-enter);
 }
 
 .app[data-theme^="liquid-glass"] :is(.note-outline, .pdf-outline, .epub-outline) button:hover {
@@ -1349,7 +1494,17 @@
 }
 
 .app[data-theme^="liquid-glass"] :is(.note-outline, .pdf-outline, .epub-outline) button[aria-current="location"] {
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border-color: rgba(255, 255, 255, 0.72);
+  background: linear-gradient(180deg, rgba(18, 28, 48, 0.045) 0%, rgba(18, 28, 48, 0.085) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 1px 3px rgba(18, 28, 48, 0.06);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.app[data-theme="liquid-glass-dark"] :is(.note-outline, .pdf-outline, .epub-outline) button[aria-current="location"] {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.06) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 1px 3px rgba(0, 0, 0, 0.24);
   color: var(--accent);
 }
 
@@ -1624,11 +1779,21 @@
   color: var(--text) !important;
 }
 
-.app[data-theme^="liquid-glass"] .settings-popover .theme-options button.active {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 14%, var(--liquid-glass-bg)) !important;
+.app[data-theme^="liquid-glass"] .settings-popover .theme-options button.active,
+.app[data-theme^="liquid-glass"] .settings-popover .theme-options button[data-resolved-active="true"] {
+  border-color: rgba(255, 255, 255, 0.85);
+  background: linear-gradient(180deg, rgba(18, 28, 48, 0.045) 0%, rgba(18, 28, 48, 0.085) 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.90), 0 1px 4px rgba(18, 28, 48, 0.08);
   color: var(--accent) !important;
   font-weight: 650;
+}
+
+.app[data-theme="liquid-glass-dark"] .settings-popover .theme-options button.active,
+.app[data-theme="liquid-glass-dark"] .settings-popover .theme-options button[data-resolved-active="true"] {
+  border-color: rgba(255, 255, 255, 0.18);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.07) 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 1px 4px rgba(0, 0, 0, 0.26);
+  color: var(--accent) !important;
 }
 
 .app[data-theme^="liquid-glass"] .settings-follow-system {
@@ -1643,35 +1808,54 @@
 }
 
 .app[data-theme^="liquid-glass"] .settings-follow-system.active {
-  border-color: color-mix(in srgb, var(--accent) 62%, var(--glass-border));
-  background: color-mix(in srgb, var(--accent) 14%, var(--liquid-glass-bg));
-  color: var(--accent);
+  border-color: var(--glass-border);
+  background: color-mix(in srgb, var(--liquid-glass-bg) 74%, transparent);
+  color: var(--text);
+}
+
+.app[data-theme^="liquid-glass"] .settings-follow-system.active .follow-system-hint {
+  color: var(--text-muted);
 }
 
 .app[data-theme^="liquid-glass"] .settings-system-pair {
   border-radius: var(--radius);
   border: 1px solid var(--glass-border);
-  background: color-mix(in srgb, var(--liquid-glass-bg) 62%, transparent);
+  background: color-mix(in srgb, var(--liquid-glass-bg) 56%, transparent);
+}
+
+.app[data-theme^="liquid-glass"] .system-pair-options {
+  padding: 2px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--pill-hover) 88%, transparent);
 }
 
 .app[data-theme^="liquid-glass"] .system-pair-options button {
+  min-height: 24px;
   border-radius: 999px;
-  border: 1px solid color-mix(in srgb, var(--glass-border) 82%, transparent);
-  background: color-mix(in srgb, var(--liquid-glass-bg) 76%, transparent);
+  border: 1px solid transparent;
+  background: transparent;
   color: var(--text-muted);
 }
 
 .app[data-theme^="liquid-glass"] .system-pair-options button:hover {
-  background: var(--pill-hover);
-  border-color: color-mix(in srgb, var(--line-strong) 70%, var(--glass-border));
+  background: color-mix(in srgb, var(--pill-hover) 90%, transparent);
+  border-color: transparent;
   color: var(--text);
 }
 
 .app[data-theme^="liquid-glass"] .system-pair-options button.active {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 15%, var(--liquid-glass-bg));
+  border-color: rgba(255, 255, 255, 0.80);
+  background: linear-gradient(180deg, rgba(18, 28, 48, 0.045) 0%, rgba(18, 28, 48, 0.085) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.90), 0 1px 3px rgba(18, 28, 48, 0.07);
   color: var(--accent);
   font-weight: 650;
+}
+
+.app[data-theme="liquid-glass-dark"] .system-pair-options button.active {
+  border-color: rgba(255, 255, 255, 0.16);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.08) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 1px 3px rgba(0, 0, 0, 0.26);
+  color: var(--accent);
 }
 
 .app[data-theme^="liquid-glass"] .font-size-control {
@@ -1832,8 +2016,20 @@
 }
 
 .app[data-theme^="liquid-glass"] .lg-font-select:has(select:focus-visible) .lg-font-select-trigger {
-  outline: 2px solid color-mix(in srgb, var(--accent) 86%, transparent) !important;
-  outline-offset: 2px;
+  outline: none !important;
+  border-color: rgba(255, 255, 255, 0.85);
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  box-shadow:
+    0 0 0 3.5px color-mix(in srgb, var(--accent) 18%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+.app[data-theme="liquid-glass-dark"] .lg-font-select:has(select:focus-visible) .lg-font-select-trigger {
+  border-color: rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.12);
+  box-shadow:
+    0 0 0 3.5px color-mix(in srgb, var(--accent) 26%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
 @media (max-width: 360px) {
@@ -1993,6 +2189,36 @@
   padding: 2px 0 0;
 }
 
+.app[data-theme^="liquid-glass"] .about-update-btn {
+  border-radius: 999px;
+  border-color: color-mix(in srgb, var(--line-strong) 42%, transparent);
+  background: color-mix(in srgb, var(--surface) 64%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+.app[data-theme^="liquid-glass"] .about-update-btn:hover:not(:disabled) {
+  background: var(--pill-hover);
+}
+
+.app[data-theme^="liquid-glass"] .about-update-btn.primary {
+  border-color: transparent;
+  background: var(--coral-grad);
+  box-shadow: var(--coral-glow);
+  color: #ffffff;
+}
+
+.app[data-theme="liquid-glass-dark"] .about-update-btn:not(.primary) {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10);
+}
+
+.app[data-theme^="liquid-glass"] .about-update-notes {
+  border-radius: 12px;
+  border-color: var(--glass-border);
+  background: color-mix(in srgb, var(--liquid-glass-bg) 62%, transparent);
+}
+
 .app[data-theme^="liquid-glass"] .shortcut-row kbd {
   border-radius: 999px;
   padding: 2px 9px;
@@ -2063,16 +2289,35 @@
 .app[data-theme^="liquid-glass"] :is(.find-bar, .pdf-find-bar) {
   position: relative;
   z-index: 25;
-  margin-top: 56px;
-  margin-inline: 12px;
-  border-radius: var(--radius);
+  width: fit-content;
+  max-width: calc(100% - 28px);
+  margin: 56px 14px 4px auto;
+  padding: 5px 8px;
+  gap: 4px;
+  border-radius: 20px;
 }
 
 .app[data-theme^="liquid-glass"] .pdf-pane:has(.pdf-reader-body > .pdf-outline[aria-hidden="false"]) > .pdf-find-bar {
   margin-right: calc(min(var(--zuoren-outline-width, 186px), 40%) + 14px);
+  max-width: calc(100% - min(var(--zuoren-outline-width, 186px), 40%) - 28px);
 }
 
-.app[data-theme^="liquid-glass"] :is(.find-bar, .pdf-find-bar) .search.find-search,
+.app[data-theme^="liquid-glass"] :is(.find-bar, .pdf-find-bar) .search.find-search {
+  width: clamp(148px, 24vw, 210px);
+  min-width: 112px;
+  flex: 0 1 auto;
+  height: 30px;
+  box-shadow: none;
+  background: color-mix(in srgb, var(--pill-hover) 72%, transparent);
+  border: 1px solid color-mix(in srgb, var(--glass-border) 78%, transparent);
+}
+
+.app[data-theme^="liquid-glass"] :is(.find-bar, .pdf-find-bar) .find-replace-field {
+  width: clamp(120px, 18vw, 170px);
+  flex: 0 1 auto;
+  border-radius: 999px;
+}
+
 .app[data-theme^="liquid-glass"] .epub-search-panel .search.epub-search-field {
   height: 30px;
   box-shadow: none;
@@ -2094,9 +2339,15 @@
   color: var(--text);
 }
 
-.app[data-theme^="liquid-glass"] :is(.find-bar button.selected, .pdf-find-bar button.selected, .epub-search-query > button.selected) {
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
+.app[data-theme^="liquid-glass"] :is(.find-bar button.selected, .pdf-find-bar button.selected, .find-bar .find-replace-toggle[aria-expanded="true"], .epub-search-query > button.selected) {
+  background: linear-gradient(180deg, rgba(18, 28, 48, 0.05) 0%, rgba(18, 28, 48, 0.09) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.78);
   color: var(--accent);
+}
+
+.app[data-theme="liquid-glass-dark"] :is(.find-bar button.selected, .pdf-find-bar button.selected, .find-bar .find-replace-toggle[aria-expanded="true"], .epub-search-query > button.selected) {
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 
 .app[data-theme^="liquid-glass"] .epub-search-panel {
@@ -2128,6 +2379,11 @@
 
 .app[data-theme^="liquid-glass"] .file-context-menu button {
   border-radius: var(--row-radius);
+}
+
+.app[data-theme^="liquid-glass"] .file-context-menu .menu-item-danger:hover {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
 }
 
 .app[data-theme^="liquid-glass"] .file-context-menu .menu-divider {
@@ -2231,9 +2487,20 @@
 }
 
 .app[data-theme^="liquid-glass"] :is(.search, .find-search, .epub-search-field):focus-within {
-  border-color: color-mix(in srgb, var(--accent) 62%, var(--glass-border)) !important;
-  outline: 2px solid color-mix(in srgb, var(--accent) 44%, transparent);
-  outline-offset: 1px;
+  border-color: rgba(255, 255, 255, 0.85) !important;
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  outline: none;
+  box-shadow:
+    0 0 0 3.5px color-mix(in srgb, var(--accent) 18%, transparent),
+    0 1px 3px rgba(18, 28, 48, 0.06);
+}
+
+.app[data-theme="liquid-glass-dark"] :is(.search, .find-search, .epub-search-field):focus-within {
+  border-color: rgba(255, 255, 255, 0.22) !important;
+  background: rgba(255, 255, 255, 0.10);
+  box-shadow:
+    0 0 0 3.5px color-mix(in srgb, var(--accent) 26%, transparent),
+    0 1px 4px rgba(0, 0, 0, 0.24);
 }
 
 .app[data-theme^="liquid-glass"] :is(.search input, .find-search input, .epub-search-field input, .pdf-pane):focus-visible {
@@ -2324,7 +2591,7 @@
     gap: 6px;
   }
   .app[data-theme^="liquid-glass"] .topbar .sidebar-toggle,
-  .app[data-theme^="liquid-glass"] .topbar .layout-tabs.lg-layout-tabs,
+  .app[data-theme^="liquid-glass"] .topbar .layout-tabs-island,
   .app[data-theme^="liquid-glass"] .pdf-doc-pill,
   .app[data-theme^="liquid-glass"] .pdf-top-actions,
   .app[data-theme^="liquid-glass"] .epub-navigation,
@@ -2391,8 +2658,248 @@
 }
 
 @media (forced-colors: active) {
-  .app[data-theme^="liquid-glass"] [data-glass-host][data-glass-ready] {
+  .app[data-theme^="liquid-glass"] :is(
+    [data-glass-host][data-glass-ready],
+    .topbar .layout-tabs-island,
+    .settings-popover,
+    .folder-switcher-popover,
+    .lg-font-menu,
+    .epub-annotation-panel,
+    .note-foot,
+    .file-context-menu,
+    .dialog
+  ) {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
     border: 1px solid CanvasText !important;
     background: Canvas !important;
   }
+  .app[data-theme^="liquid-glass"] .body > .sidebar::before {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background: Canvas !important;
+    border-right: 1px solid CanvasText !important;
+  }
+}
+
+.app[data-theme^="liquid-glass"][data-reduced-transparency="true"] {
+  --glass-bg: var(--chrome);
+  --glass-bg-strong: var(--surface);
+  --liquid-glass-bg: var(--chrome);
+  --lg-pop-bg: var(--surface);
+  --card-bg: var(--surface);
+  --liquid-glass-sheen: none;
+  --liquid-glass-blur: none;
+  --lg-pop-blur: none;
+}
+
+.app[data-theme^="liquid-glass"][data-reduced-transparency="true"] [data-glass-host] canvas {
+  display: none !important;
+}
+
+.app[data-theme^="liquid-glass"][data-reduced-transparency="true"] [data-glass-host][data-glass-ready] {
+  background: var(--liquid-glass-bg) !important;
+  border: 1px solid var(--line-strong) !important;
+  box-shadow: var(--glass-shadow) !important;
+}
+
+.app[data-theme^="liquid-glass"][data-reduced-transparency="true"] :is(
+  .topbar .layout-tabs-island,
+  .topbar .sidebar-toggle,
+  .topbar .window-controls,
+  .pdf-doc-pill,
+  .pdf-top-actions,
+  .epub-navigation .reader-tab-strip,
+  .epub-header-actions,
+  .note-doc-island,
+  .note-controls-slot,
+  .pdf-bottom-dock,
+  .note-foot,
+  .floating-settings > .quiet-action,
+  .settings-popover,
+  .folder-switcher-popover,
+  .lg-font-menu,
+  .epub-annotation-panel,
+  .ws-pop-active-pill,
+  .file-context-menu,
+  .dialog
+) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  border-color: var(--line-strong) !important;
+  background: var(--surface) !important;
+}
+
+.app[data-theme^="liquid-glass"][data-reduced-transparency="true"] .body > .sidebar::before {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: var(--sidebar) !important;
+  border-right: 1px solid var(--line-strong) !important;
+  box-shadow: none !important;
+}
+
+.app[data-theme^="liquid-glass"][data-reduced-transparency="true"] :is(.lg-layout-tabs, .lg-mode-switch) [data-glass-highlight] {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background-image: none !important;
+  background-color: var(--mode-pill-active-bg) !important;
+  border-color: var(--line-strong) !important;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .app[data-theme^="liquid-glass"] {
+    --glass-bg: var(--chrome);
+    --glass-bg-strong: var(--surface);
+    --liquid-glass-bg: var(--chrome);
+    --lg-pop-bg: var(--surface);
+    --card-bg: var(--surface);
+    --liquid-glass-sheen: none;
+    --liquid-glass-blur: none;
+    --lg-pop-blur: none;
+  }
+  .app[data-theme^="liquid-glass"] [data-glass-host] canvas {
+    display: none !important;
+  }
+  .app[data-theme^="liquid-glass"] [data-glass-host][data-glass-ready] {
+    background: var(--liquid-glass-bg) !important;
+    border: 1px solid var(--line-strong) !important;
+    box-shadow: var(--glass-shadow) !important;
+  }
+  .app[data-theme^="liquid-glass"] :is(
+    .topbar .layout-tabs-island,
+    .topbar .sidebar-toggle,
+    .topbar .window-controls,
+    .pdf-doc-pill,
+    .pdf-top-actions,
+    .epub-navigation .reader-tab-strip,
+    .epub-header-actions,
+    .note-doc-island,
+    .note-controls-slot,
+    .pdf-bottom-dock,
+    .note-foot,
+    .floating-settings > .quiet-action,
+    .settings-popover,
+    .folder-switcher-popover,
+    .lg-font-menu,
+    .epub-annotation-panel,
+    .ws-pop-active-pill,
+    .file-context-menu,
+    .dialog
+  ) {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    border-color: var(--line-strong) !important;
+    background: var(--surface) !important;
+  }
+  .app[data-theme^="liquid-glass"] .body > .sidebar::before {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background: var(--sidebar) !important;
+    border-right: 1px solid var(--line-strong) !important;
+    box-shadow: none !important;
+  }
+  .app[data-theme^="liquid-glass"] :is(.lg-layout-tabs, .lg-mode-switch) [data-glass-highlight] {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+    background-image: none !important;
+    background-color: var(--mode-pill-active-bg) !important;
+    border-color: var(--line-strong) !important;
+  }
+}
+
+.app[data-theme^="liquid-glass"][data-high-contrast="true"] {
+  --glass-bg: color-mix(in srgb, var(--surface) 97%, transparent);
+  --glass-bg-strong: var(--surface);
+  --liquid-glass-bg: color-mix(in srgb, var(--surface) 96%, transparent);
+  --lg-pop-bg: var(--surface);
+  --glass-border: var(--line-strong);
+  --lg-pop-border: var(--line-strong);
+  --text-muted: color-mix(in srgb, var(--text) 82%, var(--surface));
+  --text-faint: color-mix(in srgb, var(--text) 72%, var(--surface));
+}
+
+.app[data-theme^="liquid-glass"][data-high-contrast="true"] :is(
+  .topbar .layout-tabs-island,
+  .note-doc-island,
+  .note-controls-slot,
+  .pdf-doc-pill,
+  .pdf-top-actions,
+  .epub-navigation .reader-tab-strip,
+  .epub-header-actions,
+  .settings-popover,
+  .folder-switcher-popover,
+  .lg-font-menu,
+  .note-foot,
+  .search,
+  .folder-switcher-trigger,
+  .folder-back,
+  .folder-address
+) {
+  border-width: 1.5px;
+  border-color: var(--line-strong);
+}
+
+.app[data-theme^="liquid-glass"][data-high-contrast="true"] :focus-visible {
+  outline: 2.5px solid var(--accent) !important;
+}
+
+@media (prefers-contrast: more) {
+  .app[data-theme^="liquid-glass"] {
+    --glass-bg: color-mix(in srgb, var(--surface) 97%, transparent);
+    --glass-bg-strong: var(--surface);
+    --liquid-glass-bg: color-mix(in srgb, var(--surface) 96%, transparent);
+    --lg-pop-bg: var(--surface);
+    --glass-border: var(--line-strong);
+    --lg-pop-border: var(--line-strong);
+    --text-muted: color-mix(in srgb, var(--text) 82%, var(--surface));
+    --text-faint: color-mix(in srgb, var(--text) 72%, var(--surface));
+  }
+  .app[data-theme^="liquid-glass"] :is(
+    .topbar .layout-tabs-island,
+    .note-doc-island,
+    .note-controls-slot,
+    .pdf-doc-pill,
+    .pdf-top-actions,
+    .epub-navigation .reader-tab-strip,
+    .epub-header-actions,
+    .settings-popover,
+    .folder-switcher-popover,
+    .lg-font-menu,
+    .note-foot,
+    .search,
+    .folder-switcher-trigger,
+    .folder-back,
+    .folder-address
+  ) {
+    border-width: 1.5px;
+    border-color: var(--line-strong);
+  }
+  .app[data-theme^="liquid-glass"] :focus-visible {
+    outline: 2.5px solid var(--accent) !important;
+  }
+}
+
+/* ===== 分段控件静息态：与顶栏 WebGL2 玻璃岛融为一体 =====
+   外层容器由真实 WebGL2 LiquidGlassSurface 渲染；内部不再叠蓝灰凹槽或厚重遮罩。
+   选中项用极克制的中性半透明玻璃胶囊，background-color 保留纯亮/暗基色供滑动镜头取色。 */
+.app[data-theme^="liquid-glass"] :is(.lg-layout-tabs, .lg-mode-switch) [data-glass-highlight] {
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  background-color: rgba(255, 255, 255, 0.01);
+  background-image: linear-gradient(180deg, rgba(18, 28, 48, 0.05) 0%, rgba(18, 28, 48, 0.095) 100%);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 0.5px 2px rgba(18, 28, 48, 0.06);
+}
+
+.app[data-theme="liquid-glass-dark"] :is(.lg-layout-tabs, .lg-mode-switch) [data-glass-highlight] {
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background-color: rgba(42, 49, 66, 0.01);
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.07) 100%);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 1px 3px rgba(0, 0, 0, 0.22);
 }

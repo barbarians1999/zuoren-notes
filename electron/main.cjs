@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, protocol, Menu, shell, screen } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, nativeTheme, protocol, Menu, shell, screen } = require('electron');
 const fs = require('node:fs/promises');
 const fsSync = require('node:fs');
 const path = require('node:path');
@@ -17,6 +17,8 @@ const { installFileRefreshShortcut } = require('./file-refresh-shortcut.cjs');
 const { noteImageBytes, openImage } = require('./note-image.cjs');
 const { isAbsoluteFilePath, normalizeFilePath, filePathKey } = require('../src/pathIdentity.cjs');
 const { PdfPreviewCache } = require('./pdf-preview-cache.cjs');
+const { THEMES } = require('../src/appearanceTheme.cjs');
+const { checkForUpdates, downloadUpdate, installDownloadedUpdate } = require('./app-updater.cjs');
 
 if (process.env.ZHAOYE_TEST_USER_DATA) app.setPath('userData', process.env.ZHAOYE_TEST_USER_DATA);
 else app.setPath('userData', path.join(app.getPath('appData'), '照页'));
@@ -53,6 +55,9 @@ let quitRequested = false;
 let windowMinimumSyncTimer;
 const pendingMacFiles = [];
 let launchItems = { files: [] };
+let lastCheckedUpdate = null;
+let lastDownloadedUpdate = null;
+let activeUpdateAbort = null;
 
 function resolveMinimumWindowWidth(workAreaWidth) {
   return Math.max(300, Math.min(380, Math.floor(workAreaWidth / 4)));
@@ -262,7 +267,102 @@ function installHandlers() {
     return callback(event, ...args);
   });
   handle('get-launch-items', () => launchItems);
-  handle('get-app-info', () => ({ name: app.getName(), version: app.getVersion() }));
+  handle('get-app-info', () => ({
+    name: app.getName(),
+    version: app.getVersion(),
+    platform: process.platform,
+    arch: process.arch,
+    isPackaged: app.isPackaged,
+  }));
+  handle('check-for-updates', async () => {
+    const result = await checkForUpdates({
+      currentVersion: app.getVersion(),
+      platform: process.platform,
+      arch: process.arch,
+    });
+    if (result.status === 'available') {
+      if (lastCheckedUpdate?.latestVersion !== result.latestVersion) lastDownloadedUpdate = null;
+      lastCheckedUpdate = result;
+    } else if (result.status === 'up-to-date') {
+      lastCheckedUpdate = null;
+      lastDownloadedUpdate = null;
+    }
+    return result;
+  });
+  handle('download-update', async () => {
+    if (!lastCheckedUpdate?.asset) {
+      return { status: 'error', message: '请先检查更新后再下载。' };
+    }
+    if (activeUpdateAbort) {
+      activeUpdateAbort.abort();
+      activeUpdateAbort = null;
+    }
+    const controller = new AbortController();
+    activeUpdateAbort = controller;
+    try {
+      const updatesDir = path.join(app.getPath('userData'), 'updates');
+      const downloaded = await downloadUpdate({
+        asset: lastCheckedUpdate.asset,
+        destDir: updatesDir,
+        signal: controller.signal,
+        onProgress: progress => {
+          if (mainWindow && !mainWindow.isDestroyed()) {
+            mainWindow.webContents.send('update-progress', progress);
+          }
+        },
+      });
+      lastDownloadedUpdate = {
+        version: lastCheckedUpdate.latestVersion,
+        filePath: downloaded.filePath,
+        assetKind: lastCheckedUpdate.asset.kind,
+      };
+      return {
+        status: 'downloaded',
+        version: lastCheckedUpdate.latestVersion,
+        filePath: downloaded.filePath,
+        assetKind: lastCheckedUpdate.asset.kind,
+      };
+    } catch (error) {
+      if (error?.code === 'ABORTED' || controller.signal.aborted) {
+        return { status: 'cancelled', message: '已取消下载。' };
+      }
+      return { status: 'error', message: error instanceof Error ? error.message : '下载更新失败，请重试。' };
+    } finally {
+      if (activeUpdateAbort === controller) activeUpdateAbort = null;
+    }
+  });
+  handle('cancel-update-download', () => {
+    if (activeUpdateAbort) {
+      activeUpdateAbort.abort();
+      activeUpdateAbort = null;
+      return true;
+    }
+    return false;
+  });
+  handle('install-update', async () => {
+    if (!lastDownloadedUpdate?.filePath) {
+      return { status: 'error', message: '尚未下载更新包，请先下载后再安装。' };
+    }
+    try {
+      const result = await installDownloadedUpdate({
+        filePath: lastDownloadedUpdate.filePath,
+        assetKind: lastDownloadedUpdate.assetKind,
+        platform: process.platform,
+        isPackaged: app.isPackaged,
+        execPath: process.execPath,
+        openPathImpl: target => shell.openPath(target),
+        showItemImpl: target => shell.showItemInFolder(target),
+      });
+      if (result.status === 'launching-installer' || result.status === 'installing-relaunch') {
+        allowClose = true;
+        quitRequested = true;
+        setTimeout(() => app.quit(), 150);
+      }
+      return result;
+    } catch (error) {
+      return { status: 'error', message: error instanceof Error ? error.message : '安装更新失败。' };
+    }
+  });
   handle('choose-workspace', chooseWorkspace);
   handle('choose-files', chooseFiles);
   handle('list-workspace', async (_event, root) => store.list(await store.checked(root)));
@@ -350,6 +450,9 @@ function installHandlers() {
       if (patch?.window && typeof patch.window === 'object') updated.window = patch.window;
       if (patch && Object.hasOwn(patch, 'rootDirectories')) {
         updated.rootDirectories = sanitizeRootDirectories(patch.rootDirectories, updated.roots || []);
+      }
+      if (patch && typeof patch.appearanceTheme === 'string' && Object.hasOwn(THEMES, patch.appearanceTheme)) {
+        updated.appearanceTheme = patch.appearanceTheme;
       }
       if (patch && Object.hasOwn(patch, 'session')) {
         if (fileMoves.sessionLocked) throw new Error('移动事务尚未确认，工作现场保持保护。');
@@ -527,13 +630,15 @@ function createWindow(settings = {}) {
   allowClose = false;
   quitRequested = false;
   const initialMinimumWidth = resolveMinimumWindowWidth(screen.getPrimaryDisplay().workAreaSize.width);
+  const initialBackground = (settings.appearanceTheme && THEMES[settings.appearanceTheme]?.colors.canvas)
+    || (nativeTheme.shouldUseDarkColors ? '#0c0f16' : '#f1f3f1');
   mainWindow = new BrowserWindow({
     icon: path.join(__dirname, 'assets', process.platform === 'win32' ? 'app-constructivist.ico' : 'app-constructivist.png'),
     width: settings.window?.width || 1440, height: settings.window?.height || 920,
     show: false,
     minWidth: initialMinimumWidth, minHeight: 640,
     frame: false, thickFrame: true, roundedCorners: true, hasShadow: true,
-    title: '左人笔记 · 阅读与思考', backgroundColor: '#f1f3f1',
+    title: '左人笔记 · 阅读与思考', backgroundColor: initialBackground,
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   const window = mainWindow;
@@ -612,14 +717,38 @@ else {
     if (mainWindow) { if (mainWindow.isMinimized()) mainWindow.restore(); mainWindow.show(); mainWindow.focus(); }
   });
   app.whenReady().then(async () => {
+    const sendAppCommand = command => {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('app-command', command);
+    };
     Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([
       { role: 'appMenu', submenu: [
-        { role: 'about' }, { type: 'separator' }, { role: 'services' },
+        { role: 'about' }, { type: 'separator' },
+        { label: '设置…', accelerator: 'Command+,', click: () => sendAppCommand('toggle-settings') },
+        { type: 'separator' }, { role: 'services' },
         { type: 'separator' }, { role: 'hide' }, { role: 'hideOthers' }, { role: 'unhide' },
         { type: 'separator' },
         // Explicitly route native Quit and Cmd+Q through before-quit's save gate.
         { id: 'quit-application', label: `退出 ${app.getName()}`, accelerator: 'Command+Q', click: () => app.quit() },
-      ] }, { role: 'editMenu' }, { role: 'windowMenu' },
+      ] },
+      { label: '文件', submenu: [
+        { label: '打开文件…', accelerator: 'Command+O', click: () => sendAppCommand('open-files') },
+        { label: '打开资料文件夹…', accelerator: 'Command+Shift+O', click: () => sendAppCommand('open-workspace') },
+        { label: '新建笔记', accelerator: 'Command+N', click: () => sendAppCommand('new-note') },
+        { type: 'separator' },
+        { label: '保存笔记', accelerator: 'Command+S', click: () => sendAppCommand('save-note') },
+        { label: '关闭标签', accelerator: 'Command+W', click: () => sendAppCommand('close-tab') },
+      ] },
+      { role: 'editMenu' },
+      { label: '视图', submenu: [
+        { label: '显示/隐藏资料栏', accelerator: 'Command+\\', click: () => sendAppCommand('toggle-sidebar') },
+        { type: 'separator' },
+        { label: '阅读模式', click: () => sendAppCommand('layout-read') },
+        { label: '笔记模式', click: () => sendAppCommand('layout-note') },
+        { label: '对照模式', click: () => sendAppCommand('layout-split') },
+        { type: 'separator' },
+        { role: 'togglefullscreen' },
+      ] },
+      { role: 'windowMenu' },
     ]) : null);
     await Promise.all([
       fileMoves.journal.load(),

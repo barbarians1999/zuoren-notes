@@ -791,6 +791,6 @@ export function NotePane({ paneId, onActivate, findCommand, note, text, mode, se
       <button title="撤销（Ctrl+Z）" onClick={runUndo}>撤销</button>
       <button title="重做（Ctrl+Y）" onClick={runRedo}>重做</button>
     </div>}
-    {note && <footer data-glass-host={liquidGlass ? '' : undefined} className="note-foot" aria-label="字数统计" aria-live="polite"><LiquidGlassSurface variant="dock" blur={4} /><span className="word-stats"><span>{totalUnits === undefined ? '全文统计中…' : `全文 ${totalUnits.toLocaleString('zh-CN')} 字`}</span><span>本段 {paragraphUnits.toLocaleString('zh-CN')} 字</span><span className={selectedUnits ? 'has-selection' : ''}>已选 {selectedUnits.toLocaleString('zh-CN')} 字</span></span></footer>}
+    {note && <footer data-glass-host={liquidGlass ? '' : undefined} className="note-foot" aria-label="字数统计" aria-live="polite"><LiquidGlassSurface variant="dock" /><span className="word-stats"><span>{totalUnits === undefined ? '全文统计中…' : `全文 ${totalUnits.toLocaleString('zh-CN')} 字`}</span><span>本段 {paragraphUnits.toLocaleString('zh-CN')} 字</span><span className={selectedUnits ? 'has-selection' : ''}>已选 {selectedUnits.toLocaleString('zh-CN')} 字</span></span></footer>}
   </section>;
 }

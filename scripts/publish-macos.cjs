@@ -24,17 +24,20 @@ async function main() {
   const downloads=[];
   for(const arch of ['arm64','x64']) {
     const name=`ZuorenNotes-${version}-macOS-${arch}.dmg`;
+    const zipName=`ZuorenNotes-${version}-macOS-${arch}.zip`;
     const reports=files.filter(file=>path.basename(file)===`ZuorenNotes-${version}-macOS-${arch}-VALIDATION.json`);
     const packages=files.filter(file=>path.basename(file)===name);
-    if(reports.length!==1 || packages.length!==1) throw new Error('Missing/duplicate verified assets for '+arch);
+    const zips=files.filter(file=>path.basename(file)===zipName);
+    if(reports.length!==1 || packages.length!==1 || zips.length!==1) throw new Error('Missing/duplicate verified assets for '+arch);
     const report=JSON.parse(await fs.readFile(reports[0],'utf8'));
     const digest=sha256(await fs.readFile(packages[0]));
-    if(report.version!==version || report.platform!=='darwin' || report.architecture!==arch || report.sourceCommit!==process.env.GITHUB_SHA || report.nativePackageSmoke!=='passed' || report.dmg.name!==name || report.dmg.sha256!==digest) throw new Error('Mac validation does not match '+name);
-    downloads.push({file:packages[0],name,sha256:digest},{file:reports[0],name:path.basename(reports[0]),sha256:sha256(await fs.readFile(reports[0]))});
+    const zipDigest=sha256(await fs.readFile(zips[0]));
+    if(report.version!==version || report.platform!=='darwin' || report.architecture!==arch || report.sourceCommit!==process.env.GITHUB_SHA || report.nativePackageSmoke!=='passed' || report.dmg.name!==name || report.dmg.sha256!==digest || report.zip?.name!==zipName || report.zip?.sha256!==zipDigest) throw new Error('Mac validation does not match '+name);
+    downloads.push({file:packages[0],name,sha256:digest},{file:zips[0],name:zipName,sha256:zipDigest},{file:reports[0],name:path.basename(reports[0]),sha256:sha256(await fs.readFile(reports[0]))});
   }
   const checksumName=`macOS-SHA256SUMS-${version}.txt`;
   const checksumFile=path.join(directory,checksumName);
-  const checksumText=downloads.filter(item=>item.name.endsWith('.dmg')).map(item=>`${item.sha256}  ${item.name}`).join('\n')+'\n';
+  const checksumText=downloads.filter(item=>item.name.endsWith('.dmg')||item.name.endsWith('.zip')).map(item=>`${item.sha256}  ${item.name}`).join('\n')+'\n';
   await fs.writeFile(checksumFile,checksumText);
   downloads.push({file:checksumFile,name:checksumName,sha256:sha256(Buffer.from(checksumText))});
   const release=await releaseForTag(api,tag);
