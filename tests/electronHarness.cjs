@@ -43,7 +43,12 @@ electron.launch = async function (...args) {
     const session = await page.context().newCDPSession(page);
     await session.send('Emulation.setFocusEmulationEnabled', { enabled: false }); await session.detach();
   }
-  await app.evaluate(({ BrowserWindow }) => { const win = BrowserWindow.getAllWindows()[0]; win.show(); win.focus(); });
+  await app.evaluate(({ app: electronApp, BrowserWindow }) => {
+    const win = BrowserWindow.getAllWindows()[0];
+    if (process.platform === 'win32') { win.setAlwaysOnTop(true); win.show(); win.focus(); win.setAlwaysOnTop(false); }
+    else { win.show(); win.focus(); }
+    electronApp.focus({ steal: true });
+  });
   await page.bringToFront();
   const close = app.close.bind(app);
   app.close = async () => { await diagnostics(app, pages, errors); return close(); };
