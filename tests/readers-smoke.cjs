@@ -79,8 +79,10 @@ test('PDF zoom, annotations and EPUB navigation survive module migration and clo
  const holder=page.locator('[data-pdf-page="2"] .canvas-holder'); await holder.scrollIntoViewIfNeeded();
  const region=await holder.evaluate(element=>{
    const page=element.getBoundingClientRect(), scroll=element.closest('.pdf-canvas-wrap').getBoundingClientRect();
-   const left=Math.max(page.left,scroll.left,0)+12, top=Math.max(page.top,scroll.top,0)+12;
-   const right=Math.min(page.right,scroll.right,innerWidth)-12, bottom=Math.min(page.bottom,scroll.bottom,innerHeight)-12;
+   const topBar=document.querySelector('.topbar')?.getBoundingClientRect()?.bottom||0;
+   const bottomDock=element.closest('.pdf-pane')?.querySelector('.pdf-navigation')?.getBoundingClientRect()?.top||innerHeight;
+   const left=Math.max(page.left,scroll.left,0)+12, top=Math.max(page.top,scroll.top,topBar,0)+12;
+   const right=Math.min(page.right,scroll.right,innerWidth)-12, bottom=Math.min(page.bottom,scroll.bottom,bottomDock,innerHeight)-12;
    return {left,top,right,bottom};
  });
  assert.ok(region.right-region.left>90 && region.bottom-region.top>50, 'visible PDF page has room for the crop');
