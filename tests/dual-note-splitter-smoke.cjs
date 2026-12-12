@@ -54,7 +54,10 @@ test('dual-note mode places a draggable separator between the editors and persis
 
     await page.waitForFunction(() => !!document.querySelector('.panes')?.style.getPropertyValue('--split-at'));
     const sessionFile = path.join(workspace.userData, 'settings.json');
-    await waitForFile(sessionFile, text => JSON.parse(text).session?.splitAt !== 52);
+    await waitForFile(sessionFile, text => {
+      const splitAt = JSON.parse(text).session?.splitAt;
+      return typeof splitAt === 'number' && splitAt !== 52;
+    });
     const saved = JSON.parse(await fs.readFile(sessionFile, 'utf8')).session.splitAt;
     assert.ok(Math.abs(saved - parseFloat(await panes.getAttribute('style').then(style => style.match(/--split-at:\s*([\d.]+)%/)?.[1]))) < 1);
 
