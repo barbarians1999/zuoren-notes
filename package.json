@@ -76,6 +76,7 @@
       "electron/**/*",
       "src/sessionState.cjs",
       "src/pathIdentity.cjs",
+      "src/appearanceTheme.cjs",
       "package.json"
     ],
     "directories": {

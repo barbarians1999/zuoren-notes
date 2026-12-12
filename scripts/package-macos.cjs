@@ -53,7 +53,7 @@ async function main() {
   const staging = await fs.mkdtemp(path.join(root,'work','macos-'));
   for (const directory of ['electron','dist']) await fs.cp(path.join(root,directory),path.join(staging,directory),{recursive:true});
   await fs.mkdir(path.join(staging,'src'));
-  for (const file of ['sessionState.cjs','pathIdentity.cjs']) await fs.copyFile(path.join(root,'src',file),path.join(staging,'src',file));
+  for (const file of ['sessionState.cjs','pathIdentity.cjs','appearanceTheme.cjs']) await fs.copyFile(path.join(root,'src',file),path.join(staging,'src',file));
   await copyRuntime('tesseract.js',root,staging);
   await fs.writeFile(path.join(staging,'package.json'),JSON.stringify({name:manifest.name,productName:manifest.productName,version:manifest.version,description:manifest.description,main:manifest.main,dependencies:{'tesseract.js':manifest.dependencies['tesseract.js']}},null,2));
   const icon = await createIcon(staging);
