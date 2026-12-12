@@ -207,7 +207,7 @@ test('nested Markdown presentation maps clicks to source and preserves paste, ou
       assert.equal(await page.evaluate(() => window.__outlineScroll.at(-1)?.text.trim()), 'Quoted heading');
       await toEdit(); await entries.nth(1).click();
       assert.ok((await content.locator('.cm-activeLine').innerText()).includes('second-md'), 'editing jumps to the same source heading');
-      assert.equal(await entries.nth(1).getAttribute('aria-current'), 'location');
+      await entries.nth(1).and(outline.locator('[aria-current="location"]')).waitFor();
       await content.press('Control+End');
       await outline.locator('button[aria-current="location"]').filter({ hasText: 'Quoted heading' }).waitFor();
       await pane.locator('.cm-scroller').evaluate(element => { element.scrollTop = element.scrollHeight / 2; });
