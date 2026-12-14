@@ -1,7 +1,6 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { ReducedMotionContext, usePanelMotion } from '../uiMotion';
-import { LiquidGlassSurface, triggerLiquidToastGather, useLiquidGlass } from './liquidGlass';
 
 // Only the foremost layer handles Escape/focus. No editor selection or document
 // state lives here; closing a layer must leave the underlying view intact.
@@ -75,7 +74,6 @@ export function ContextMenu({ open, x, y, children, onClose, returnFocus, label 
   open: boolean; x: number; y: number; children: ReactNode; onClose: () => void; returnFocus?: HTMLElement | null; label?: string;
 }) {
   const reducedMotion = useContext(ReducedMotionContext);
-  const { active: liquidGlass } = useLiquidGlass();
   const savedReturnFocus = useRef<HTMLElement | null>(returnFocus || null);
   if (open && returnFocus) savedReturnFocus.current = returnFocus;
   const motion = usePanelMotion(open, reducedMotion, 'down', () => savedReturnFocus.current, 'scale', { enter: '--motion-overlay', exit: '--motion-exit' });
@@ -99,7 +97,7 @@ export function ContextMenu({ open, x, y, children, onClose, returnFocus, label 
     return () => { window.removeEventListener('blur', close); window.removeEventListener('resize', close); window.removeEventListener('wheel', wheel, true); };
   }, [open, motion.present, onClose]);
   if (!motion.present) return null;
-  return createPortal(<div ref={ref} data-glass-host={liquidGlass ? '' : undefined} className="file-context-menu" role="menu" aria-label={label} tabIndex={-1} style={position}
+  return createPortal(<div ref={ref} className="file-context-menu" role="menu" aria-label={label} tabIndex={-1} style={position}
     aria-hidden={!open}
     onClickCapture={event => { if ((event.target as Element).closest('button:not(:disabled)')) restore(); }}
     onKeyDown={event => {
@@ -109,12 +107,11 @@ export function ContextMenu({ open, x, y, children, onClose, returnFocus, label 
       const index = menuItems.indexOf(document.activeElement as HTMLButtonElement);
       const next = event.key === 'ArrowDown' ? (index + 1) % menuItems.length : event.key === 'ArrowUp' ? (index - 1 + menuItems.length) % menuItems.length : event.key === 'Home' ? 0 : event.key === 'End' ? menuItems.length - 1 : -1;
       if (next >= 0) { event.preventDefault(); event.stopPropagation(); menuItems[next]?.focus({ preventScroll: true }); }
-    }}><LiquidGlassSurface variant="menu" />{open ? children : previousChildren.current}</div>, document.querySelector('.app') || document.body);
+    }}>{open ? children : previousChildren.current}</div>, document.querySelector('.app') || document.body);
 }
 
 export function ToastMessage({ open, message, onDismiss }: { open: boolean; message: string; onDismiss: () => void }) {
   const reducedMotion = useContext(ReducedMotionContext);
-  const { active: liquidGlass } = useLiquidGlass();
   const lastMessage = useRef(''), returnFocus = useRef<HTMLElement | null>(null), previousOpen = useRef(false);
   const motion = usePanelMotion(open, reducedMotion, '12px', () => returnFocus.current, 'y', { enter: '--motion-feedback', exit: '--motion-exit', easing: '--motion-ease-drawer' });
   const toastRef = motion.ref as RefObject<HTMLDivElement | null>;
@@ -124,23 +121,11 @@ export function ToastMessage({ open, message, onDismiss }: { open: boolean; mess
   }
   previousOpen.current = open;
   useEffect(() => {
-    if (!open || !liquidGlass || reducedMotion) return;
-    let stop: (() => void) | null = null;
-    const raf = requestAnimationFrame(() => {
-      stop = triggerLiquidToastGather(toastRef.current, reducedMotion);
-    });
-    return () => {
-      cancelAnimationFrame(raf);
-      stop?.();
-    };
-  }, [open, message, liquidGlass, reducedMotion, toastRef]);
-  useEffect(() => {
     if (open || motion.present) return;
     lastMessage.current = ''; returnFocus.current = null;
   }, [open, motion.present]);
   if (!motion.present) return null;
-  return <div ref={toastRef} data-glass-host={liquidGlass ? '' : undefined} className="toast" aria-hidden={!open}>
-    <LiquidGlassSurface variant="dock" blur={8} />
+  return <div ref={toastRef} className="toast" aria-hidden={!open}>
     <span role="status">{message || lastMessage.current}</span><button aria-label="关闭提示" onClick={onDismiss}><span aria-hidden="true">×</span></button>
   </div>;
 }
@@ -150,7 +135,6 @@ export function DialogFrame({ children, labelledBy, describedBy, className = '',
   open?: boolean; exitImmediately?: boolean;
 }) {
   const reduced = useContext(ReducedMotionContext) || exitImmediately;
-  const { active: liquidGlass } = useLiquidGlass();
   const options = { enter: '--motion-overlay', exit: '--motion-exit', initial: true };
   const panel = usePanelMotion(open, reduced, '.975', returnFocus || (() => null), 'scale', options);
   const backdrop = usePanelMotion(open, reduced, '0', () => null, 'opacity', options);
@@ -158,8 +142,8 @@ export function DialogFrame({ children, labelledBy, describedBy, className = '',
   useOverlayFocus(open && panel.present, ref, { kind: 'modal', onDismiss: busy ? undefined : onCancel, returnFocus });
   if (!panel.present) return null;
   const frame = <div ref={backdrop.ref as RefObject<HTMLDivElement | null>} className="modal-backdrop" aria-hidden={!open} data-state={open ? 'open' : 'closing'}>
-    <div ref={ref} data-glass-host={liquidGlass ? '' : undefined} className={'dialog ' + className} role="dialog" aria-modal={open || undefined}
-      aria-labelledby={labelledBy} aria-describedby={describedBy} aria-busy={busy} tabIndex={-1}><LiquidGlassSurface variant="popover" blur={14} />{children}</div></div>;
+    <div ref={ref} className={'dialog ' + className} role="dialog" aria-modal={open || undefined}
+      aria-labelledby={labelledBy} aria-describedby={describedBy} aria-busy={busy} tabIndex={-1}>{children}</div></div>;
   const portalHost = typeof document !== 'undefined' ? (document.querySelector?.('.app') || document.body) : null;
   return portalHost ? createPortal(frame, portalHost) : frame;
 }

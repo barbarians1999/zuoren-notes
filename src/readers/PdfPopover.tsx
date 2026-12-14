@@ -1,13 +1,11 @@
 import { useContext, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { ReducedMotionContext, usePanelMotion } from '../uiMotion';
-import { LiquidGlassSurface, useLiquidGlass } from '../ui/liquidGlass';
 
 export function PdfPopover({ open, root, anchor, children, className }: {
   open: boolean; root: RefObject<HTMLElement | null>; anchor: () => { left: number; right: number; top: number; bottom: number } | null;
   children: ReactNode; className: string;
 }) {
   const reducedMotion = useContext(ReducedMotionContext);
-  const { active: liquidGlass } = useLiquidGlass();
   const motion = usePanelMotion(open, reducedMotion, '8px', () => root.current, 'y', { enter: '--motion-feedback', exit: '--motion-exit', easing: '--motion-ease-drawer' });
   const host = motion.ref as RefObject<HTMLDivElement | null>;
   const previousChildren = useRef(children); if (open) previousChildren.current = children;
@@ -55,5 +53,5 @@ export function PdfPopover({ open, root, anchor, children, className }: {
     return () => { cancelAnimationFrame(frame); observer.disconnect(); element?.removeEventListener('scroll', schedule, true); window.removeEventListener('resize', schedule); };
   }, [anchor, root, open, motion.present]);
   if (!motion.present) return null;
-  return <div ref={host} data-glass-host={liquidGlass ? '' : undefined} role="group" className={className} style={position} aria-hidden={!open}><LiquidGlassSurface variant="popover" blur={10} />{open ? children : previousChildren.current}</div>;
+  return <div ref={host} role="group" className={className} style={position} aria-hidden={!open}>{open ? children : previousChildren.current}</div>;
 }

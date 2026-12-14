@@ -27,7 +27,6 @@ import { PdfBitmapCache, pdfBitmapCacheKey } from './pdfBitmapCache';
 import { PdfRenderQueue } from './pdfRenderQueue';
 import { createPdfRangeTransport } from './pdfRangeTransport';
 import { AnnotationCommentEditor } from './AnnotationCommentEditor';
-import { LiquidGlassSurface, useLiquidGlass } from '../ui/liquidGlass';
 
 const EMPTY_ANNOTATIONS: PdfAnnotation[] = [];
 type PdfBookmark = { page: number; left: number | null; top: number | null };
@@ -683,31 +682,20 @@ export function PdfPane({ dark, pdf, page, setPage, scale, setScale, fullscreen,
     jump(parsed);
     setPageDraft(String(Math.max(1, Math.min(pages || parsed, parsed))));
   };
-  const { active: liquidGlass } = useLiquidGlass();
   const toggleSearch = () => {
     if (searchOpen) { setSearchOpen(false); setSearchText(''); pane.current?.focus(); return; }
     setSearchText(''); setSearchOpen(true); requestAnimationFrame(() => searchInput.current?.focus());
   };
   const headerToolbar = <div className="pane-toolbar pdf-top-bar" data-empty={!pdf ? 'true' : undefined} role="group" aria-label="PDF 阅读操作" title={pdf?.name || 'PDF 阅读工具'}>
-    {pdf && headerTarget && <div data-glass-host={liquidGlass ? '' : undefined} className="document-tab active reader-tab pdf-doc-pill" title={pdf.path}><LiquidGlassSurface variant="bar" /><FileText size={13}/><span className="tab-file-name">{pdf.name}</span>{pdf.meta.annotations.length > 0 && <span className="pdf-annotation-badge" title={`${pdf.meta.annotations.length} 处标注`}>{pdf.meta.annotations.length}</span>}</div>}
+    {pdf && headerTarget && <div className="document-tab active reader-tab pdf-doc-pill" title={pdf.path}><FileText size={13}/><span className="tab-file-name">{pdf.name}</span>{pdf.meta.annotations.length > 0 && <span className="pdf-annotation-badge" title={`${pdf.meta.annotations.length} 处标注`}>{pdf.meta.annotations.length}</span>}</div>}
     <span className="toolbar-spacer"/>
-    {liquidGlass ? (
-      <div data-glass-host="" className="pdf-top-actions" role="group" aria-label="PDF 顶部操作">
-        <LiquidGlassSurface variant="bar" />
-        <button ref={searchTrigger} type="button" className="icon-button" aria-label="在 PDF 中查找" title="在 PDF 中查找（Ctrl+F）" onClick={toggleSearch}><Search size={16}/></button>
-        {!fullscreen && <button type="button" className="icon-button" aria-pressed={false} title="进入全屏阅读" aria-label="进入全屏阅读" onClick={onToggleFullscreen}><Maximize2 size={16}/></button>}
-        <button type="button" data-pdf-outline-toggle className={'icon-button' + (showToc ? ' active' : '')} aria-pressed={showToc} aria-expanded={showToc} aria-label={showToc ? '收起 PDF 大纲' : '展开 PDF 大纲'} title={pdf ? `${pdf.name}\n${showToc ? '收起大纲' : '展开大纲'}` : '展开大纲'} onClick={() => setShowToc(value => !value)}><List size={16}/></button>
-      </div>
-    ) : (
-      <div className="pdf-top-actions">
-        <button ref={searchTrigger} className="icon-button" aria-label="在 PDF 中查找" title="在 PDF 中查找（Ctrl+F）" onClick={toggleSearch}><Search size={16}/></button>
-        {!fullscreen && <button className="icon-button" aria-pressed={false} title="进入全屏阅读" aria-label="进入全屏阅读" onClick={onToggleFullscreen}><Maximize2 size={17}/></button>}
-        <button data-pdf-outline-toggle className={'icon-button' + (showToc ? ' active' : '')} aria-pressed={showToc} aria-expanded={showToc} aria-label={showToc ? '收起 PDF 大纲' : '展开 PDF 大纲'} title={pdf ? `${pdf.name}\n${showToc ? '收起大纲' : '展开大纲'}` : '展开大纲'} onClick={() => setShowToc(value => !value)}><List size={17}/></button>
-      </div>
-    )}
+    <div className="pdf-top-actions">
+      <button ref={searchTrigger} className="icon-button" aria-label="在 PDF 中查找" title="在 PDF 中查找（Ctrl+F）" onClick={toggleSearch}><Search size={16}/></button>
+      {!fullscreen && <button className="icon-button" aria-pressed={false} title="进入全屏阅读" aria-label="进入全屏阅读" onClick={onToggleFullscreen}><Maximize2 size={17}/></button>}
+      <button data-pdf-outline-toggle className={'icon-button' + (showToc ? ' active' : '')} aria-pressed={showToc} aria-expanded={showToc} aria-label={showToc ? '收起 PDF 大纲' : '展开 PDF 大纲'} title={pdf ? `${pdf.name}\n${showToc ? '收起大纲' : '展开大纲'}` : '展开大纲'} onClick={() => setShowToc(value => !value)}><List size={17}/></button>
+    </div>
   </div>;
-  const dockToolbar = pdf ? <div data-glass-host={liquidGlass ? '' : undefined} className="pane-toolbar pdf-navigation pdf-bottom-dock" role="group" aria-label="PDF 阅读工具" title={pdf.name}>
-    <LiquidGlassSurface variant="dock" />
+  const dockToolbar = pdf ? <div className="pane-toolbar pdf-navigation pdf-bottom-dock" role="group" aria-label="PDF 阅读工具" title={pdf.name}>
     <div className="toolbar-group pdf-page-navigation">
       <button className="icon-button" title="上一页（← / PageUp）" aria-label="上一页" onClick={() => jump(page - 1)}><ChevronLeft size={18}/></button>
       <span className="page-control"><span className="page-word">第</span><input ref={pageInput} aria-label="当前页码" inputMode="numeric" value={pageDraft} onChange={event => setPageDraft(event.target.value)} onKeyDown={event => { if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return; if (event.key === 'Enter') { event.preventDefault(); submitPageDraft(); } else if (event.key === 'Escape') { event.preventDefault(); setPageDraft(String(page)); (event.target as HTMLInputElement).blur(); } }} onBlur={() => setPageDraft(String(page))}/><span>/ {pages || '…'}<span className="page-word"> 页</span></span></span>
@@ -746,7 +734,7 @@ export function PdfPane({ dark, pdf, page, setPage, scale, setScale, fullscreen,
     if (event.key === 'End' && pages) { event.preventDefault(); jump(pages); }
   }}>
     {headerTarget ? createPortal(headerToolbar, headerTarget) : headerToolbar}
-    {searchMotion.present && <div ref={searchMotion.ref as React.RefObject<HTMLDivElement | null>} data-glass-host={liquidGlass ? '' : undefined} className="pdf-find-bar" role="search" aria-label="查找当前 PDF" aria-hidden={!searchOpen}><LiquidGlassSurface variant="popover" blur={10} /><div className="search find-search"><Search size={16} aria-hidden="true"/><input ref={searchInput} aria-label="PDF 查找文本" placeholder="在这份 PDF 中查找" value={searchText} onChange={event => setSearchText(event.target.value)} onKeyDown={event => { if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return; if (event.key === 'Escape') { setSearchOpen(false); setSearchText(''); pane.current?.focus(); } else if (event.key === 'Enter' && searchMatches.length) setSearchIndex(index => stepMatchIndex(searchMatches.length, index, event.shiftKey ? -1 : 1)); }}/></div><span className="pdf-find-progress" aria-live="polite">{searching ? `已检索 ${searchStatus.processed}/${searchStatus.totalPages} 页` : searchStatus.errors ? `${searchStatus.errors} 页无法提取文字` : ''}</span><span className="find-count" aria-live="polite">{searching ? `${searchStatus.totalMatches} 项` : searchStatus.totalMatches ? (searchStatus.truncated ? `${searchIndex + 1} / 5000 · 共 ${searchStatus.totalMatches}` : `${searchIndex + 1} / ${searchStatus.totalMatches}`) : '0 / 0'}</span><button type="button" className={searchCase ? 'selected' : ''} aria-label="PDF 搜索区分大小写" aria-pressed={searchCase} title="区分大小写" onClick={() => setSearchCase(value => !value)}>Aa</button><button type="button" aria-label="上一个 PDF 匹配" disabled={!searchMatches.length} onClick={() => setSearchIndex(index => stepMatchIndex(searchMatches.length, index, -1))}>↑</button><button type="button" aria-label="下一个 PDF 匹配" disabled={!searchMatches.length} onClick={() => setSearchIndex(index => stepMatchIndex(searchMatches.length, index, 1))}>↓</button><button type="button" aria-label="关闭 PDF 查找" title="关闭（Esc）" onClick={() => { setSearchOpen(false); setSearchText(''); pane.current?.focus(); }}>×</button></div>}
+    {searchMotion.present && <div ref={searchMotion.ref as React.RefObject<HTMLDivElement | null>} className="pdf-find-bar" role="search" aria-label="查找当前 PDF" aria-hidden={!searchOpen}><div className="search find-search"><Search size={16} aria-hidden="true"/><input ref={searchInput} aria-label="PDF 查找文本" placeholder="在这份 PDF 中查找" value={searchText} onChange={event => setSearchText(event.target.value)} onKeyDown={event => { if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return; if (event.key === 'Escape') { setSearchOpen(false); setSearchText(''); pane.current?.focus(); } else if (event.key === 'Enter' && searchMatches.length) setSearchIndex(index => stepMatchIndex(searchMatches.length, index, event.shiftKey ? -1 : 1)); }}/></div><span className="pdf-find-progress" aria-live="polite">{searching ? `已检索 ${searchStatus.processed}/${searchStatus.totalPages} 页` : searchStatus.errors ? `${searchStatus.errors} 页无法提取文字` : ''}</span><span className="find-count" aria-live="polite">{searching ? `${searchStatus.totalMatches} 项` : searchStatus.totalMatches ? (searchStatus.truncated ? `${searchIndex + 1} / 5000 · 共 ${searchStatus.totalMatches}` : `${searchIndex + 1} / ${searchStatus.totalMatches}`) : '0 / 0'}</span><button type="button" className={searchCase ? 'selected' : ''} aria-label="PDF 搜索区分大小写" aria-pressed={searchCase} title="区分大小写" onClick={() => setSearchCase(value => !value)}>Aa</button><button type="button" aria-label="上一个 PDF 匹配" disabled={!searchMatches.length} onClick={() => setSearchIndex(index => stepMatchIndex(searchMatches.length, index, -1))}>↑</button><button type="button" aria-label="下一个 PDF 匹配" disabled={!searchMatches.length} onClick={() => setSearchIndex(index => stepMatchIndex(searchMatches.length, index, 1))}>↓</button><button type="button" aria-label="关闭 PDF 查找" title="关闭（Esc）" onClick={() => { setSearchOpen(false); setSearchText(''); pane.current?.focus(); }}>×</button></div>}
 
     <div className="pdf-reader-body">
       <div className="pdf-viewport-stage">
@@ -874,7 +862,6 @@ const PdfPage = memo(function PdfPage({ dark, pdfPath, pdfData, pdfId, page, sca
   onMessage: (message: string) => void; onOcrChange: (page: number, active: boolean) => void;
   textSelection: readonly PdfRect[] | null; search: PdfSearchSpec | null;
 }) {
-  const { active: liquidGlass } = useLiquidGlass();
   const reducedMotion = useContext(ReducedMotionContext);
   const reducedMotionRef = useRef(reducedMotion); reducedMotionRef.current = reducedMotion;
   const pinnedRef = useRef(pinned); pinnedRef.current = pinned;
@@ -1326,7 +1313,7 @@ const PdfPage = memo(function PdfPage({ dark, pdfPath, pdfData, pdfId, page, sca
         {selection?.map((rect, index) => <div className="selection-box" key={index} style={{ left: `${rect.x * 100}%`, top: `${rect.y * 100}%`, width: `${rect.w * 100}%`, height: `${rect.h * 100}%` }}/>) }
       </div>{loading && <div className="loading">正在载入页面…</div>}
     </div>
-    {selectionActionsMotion.present && selectionForMotion && <div ref={selectionActionsMotion.ref as React.RefObject<HTMLDivElement | null>} data-glass-host={liquidGlass ? '' : undefined} className="selection-actions" aria-hidden={!selection}><LiquidGlassSurface variant="popover" blur={10} />{tool === 'region' ? renderRegionActions() : <><input autoFocus disabled={savingAnnotation} value={comment} onChange={event => setComment(event.target.value)} placeholder="写下批注"/><button className="primary" disabled={savingAnnotation || !comment.trim()} onClick={() => void saveHighlight()}>保存批注</button></>}<button disabled={savingAnnotation} onClick={() => { setSelection(null); regionOperation.current = null; setRegionResult(null); }}>取消</button></div>}
+    {selectionActionsMotion.present && selectionForMotion && <div ref={selectionActionsMotion.ref as React.RefObject<HTMLDivElement | null>} className="selection-actions" aria-hidden={!selection}>{tool === 'region' ? renderRegionActions() : <><input autoFocus disabled={savingAnnotation} value={comment} onChange={event => setComment(event.target.value)} placeholder="写下批注"/><button className="primary" disabled={savingAnnotation || !comment.trim()} onClick={() => void saveHighlight()}>保存批注</button></>}<button disabled={savingAnnotation} onClick={() => { setSelection(null); regionOperation.current = null; setRegionResult(null); }}>取消</button></div>}
     {!!pageAnnotations.length && <aside className="annotation-list"><b>本页标记</b>{pageAnnotations.map(annotation => <div key={annotation.id}><span>{annotation.type === 'highlight' ? '高亮' : annotation.type === 'region' ? '框选' : '批注'} · {annotation.anchor.quote || annotation.text || annotation.ocrText || '第 ' + page + ' 页'}</span><button disabled={deleting} onClick={() => onShowAnnotation(annotation.id)}>查看</button></div>)}</aside>}
     </div>
     </div>

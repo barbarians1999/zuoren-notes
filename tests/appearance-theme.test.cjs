@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { THEMES, LIGHT_THEMES, DARK_THEMES, isLiquidGlassTheme, isSystemThemePreference, parseSystemThemeChoice, resolveSystemThemePair, parseThemePreference, resolveTheme, themeVariables } = require('../src/appearanceTheme.cjs');
+const { THEMES, LIGHT_THEMES, DARK_THEMES, isSystemThemePreference, parseSystemThemeChoice, resolveSystemThemePair, parseThemePreference, resolveTheme, themeVariables } = require('../src/appearanceTheme.cjs');
 
 function luminance(hex) {
   const channels = hex.slice(1).match(/../g).map(value => Number.parseInt(value, 16) / 255)
@@ -13,33 +13,24 @@ function contrast(a, b) {
 }
 
 test('legacy, custom and invalid theme preferences resolve safely', () => {
-  assert.deepEqual(Object.keys(THEMES), ['constructivist', 'constructivist-paper', 'constructivist-dark', 'liquid-glass-light', 'liquid-glass-dark']);
-  assert.equal(isLiquidGlassTheme('liquid-glass-light'), true);
-  assert.equal(isLiquidGlassTheme('liquid-glass-dark'), true);
-  assert.equal(isLiquidGlassTheme('constructivist'), false);
+  assert.deepEqual(Object.keys(THEMES), ['constructivist', 'constructivist-paper', 'constructivist-dark']);
   for (const name of Object.keys(THEMES)) assert.equal(parseThemePreference(name), name);
-  for (const invalid of [null, undefined, '', 'unknown', '__proto__', 'constructor', {}, Object.create(null), 'constructivist-glass-ice', 'constructivist-glass-warm']) {
+  for (const invalid of [null, undefined, '', 'unknown', '__proto__', 'constructor', {}, Object.create(null), 'constructivist-glass-ice', 'constructivist-glass-warm', 'liquid-glass-light', 'liquid-glass-dark', 'liquid-glass-system']) {
     assert.equal(parseThemePreference(invalid), 'constructivist');
   }
   for (const legacy of ['light', 'blue-white', 'red-white']) assert.equal(parseThemePreference(legacy), 'constructivist');
   for (const legacy of ['dark', 'red-black']) assert.equal(parseThemePreference(legacy), 'constructivist-dark');
   assert.equal(parseThemePreference('system'), 'system');
-  assert.equal(parseThemePreference('liquid-glass-system'), 'liquid-glass-system');
   assert.equal(isSystemThemePreference('system'), true);
-  assert.equal(isSystemThemePreference('liquid-glass-system'), true);
-  assert.equal(isSystemThemePreference('liquid-glass-light'), false);
+  assert.equal(isSystemThemePreference('constructivist'), false);
   assert.equal(resolveTheme('system', false), 'constructivist');
   assert.equal(resolveTheme('system', true), 'constructivist-dark');
-  assert.equal(resolveTheme('liquid-glass-system', false), 'liquid-glass-light');
-  assert.equal(resolveTheme('liquid-glass-system', true), 'liquid-glass-dark');
   for (const name of Object.keys(THEMES)) {
     assert.equal(resolveTheme(name), name);
   }
   assert.equal(THEMES['constructivist-dark'].colorScheme, 'dark');
   assert.equal(THEMES.constructivist.colorScheme, 'light');
   assert.equal(THEMES['constructivist-paper'].colorScheme, 'light');
-  assert.equal(THEMES['liquid-glass-light'].colorScheme, 'light');
-  assert.equal(THEMES['liquid-glass-dark'].colorScheme, 'dark');
   assert.equal(resolveTheme('constructivist-paper', true), 'constructivist-paper');
   assert.equal(resolveTheme('constructivist-glass-ice', true), 'constructivist');
   assert.equal(resolveTheme('constructivist-glass-warm', true), 'constructivist');
@@ -99,32 +90,29 @@ test('three themes expose distinct minimal white, warm stationery and layered da
 });
 
 test('custom day/night follow-system pairs resolve cleanly with scheme validation', () => {
-  assert.deepEqual(LIGHT_THEMES, ['constructivist', 'constructivist-paper', 'liquid-glass-light']);
-  assert.deepEqual(DARK_THEMES, ['constructivist-dark', 'liquid-glass-dark']);
+  assert.deepEqual(LIGHT_THEMES, ['constructivist', 'constructivist-paper']);
+  assert.deepEqual(DARK_THEMES, ['constructivist-dark']);
   for (const name of LIGHT_THEMES) assert.equal(THEMES[name].colorScheme, 'light');
   for (const name of DARK_THEMES) assert.equal(THEMES[name].colorScheme, 'dark');
 
   assert.equal(parseSystemThemeChoice('constructivist-paper', 'light'), 'constructivist-paper');
-  assert.equal(parseSystemThemeChoice('liquid-glass-dark', 'dark'), 'liquid-glass-dark');
+  assert.equal(parseSystemThemeChoice('constructivist-dark', 'dark'), 'constructivist-dark');
   assert.equal(parseSystemThemeChoice('constructivist-dark', 'light'), null);
-  assert.equal(parseSystemThemeChoice('liquid-glass-light', 'dark'), null);
+  assert.equal(parseSystemThemeChoice('constructivist-paper', 'dark'), null);
   assert.equal(parseSystemThemeChoice('unknown', 'light'), null);
   assert.equal(parseSystemThemeChoice(null, 'dark'), null);
 
   assert.deepEqual(resolveSystemThemePair('system'), { light: 'constructivist', dark: 'constructivist-dark' });
-  assert.deepEqual(resolveSystemThemePair('liquid-glass-system'), { light: 'liquid-glass-light', dark: 'liquid-glass-dark' });
   assert.deepEqual(
-    resolveSystemThemePair('system', { light: 'constructivist-paper', dark: 'liquid-glass-dark' }),
-    { light: 'constructivist-paper', dark: 'liquid-glass-dark' },
+    resolveSystemThemePair('system', { light: 'constructivist-paper', dark: 'constructivist-dark' }),
+    { light: 'constructivist-paper', dark: 'constructivist-dark' },
   );
   assert.deepEqual(
-    resolveSystemThemePair('liquid-glass-system', { light: 'constructivist-dark', dark: 'invalid' }),
-    { light: 'liquid-glass-light', dark: 'liquid-glass-dark' },
+    resolveSystemThemePair('system', { light: 'constructivist-dark', dark: 'invalid' }),
+    { light: 'constructivist', dark: 'constructivist-dark' },
   );
 
-  assert.equal(resolveTheme('system', false, { light: 'constructivist-paper', dark: 'liquid-glass-dark' }), 'constructivist-paper');
-  assert.equal(resolveTheme('system', true, { light: 'constructivist-paper', dark: 'liquid-glass-dark' }), 'liquid-glass-dark');
-  assert.equal(resolveTheme('liquid-glass-system', false, { light: 'constructivist', dark: 'constructivist-dark' }), 'constructivist');
-  assert.equal(resolveTheme('liquid-glass-system', true, { light: 'constructivist', dark: 'constructivist-dark' }), 'constructivist-dark');
-  assert.equal(resolveTheme('constructivist', true, { light: 'constructivist-paper', dark: 'liquid-glass-dark' }), 'constructivist');
+  assert.equal(resolveTheme('system', false, { light: 'constructivist-paper', dark: 'constructivist-dark' }), 'constructivist-paper');
+  assert.equal(resolveTheme('system', true, { light: 'constructivist-paper', dark: 'constructivist-dark' }), 'constructivist-dark');
+  assert.equal(resolveTheme('constructivist', true, { light: 'constructivist-paper', dark: 'constructivist-dark' }), 'constructivist');
 });

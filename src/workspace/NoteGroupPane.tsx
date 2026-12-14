@@ -8,7 +8,6 @@ import { createPortal } from 'react-dom';
 import type { NoteWorkspace, NoteGroupId } from './noteWorkspace';
 import type { NoteViewState } from './noteDocument';
 import { ContextMenu } from '../ui/overlays';
-import { GlassButton, useLiquidGlass } from '../ui/liquidGlass';
 import { clearTabDragState, computeTabReorderTarget, getAppPortalHost, getTabDragState, setTabDragState, subscribeTabDrag, type TabDragState } from './tabDrag';
 
 type PendingFlip = { draggedId: string; oldSlotLeft: number; siblingLefts: Map<string, number> };
@@ -23,7 +22,6 @@ export function NoteGroupPane({ workspace, group, findCommand, onJump, insertReg
   tabsTarget: HTMLElement | null; tabAddTarget?: HTMLElement | null; controlsTarget: HTMLElement | null;
   foreground?: boolean; onFocus?: () => void;
 }) {
-  const { active: liquidGlass, dark: liquidDark, reducedMotion, reducedTransparency } = useLiquidGlass();
   const [menu, setMenu] = useState<{ id: string; x: number; y: number; trigger: HTMLElement | null } | null>(null);
   const [tabDrag, setTabDrag] = useState<TabDragState | null>(() => getTabDragState());
   const value = workspace.groups[group], tab = workspace.current(group), doc = tab?.document || null;
@@ -350,14 +348,7 @@ export function NoteGroupPane({ workspace, group, findCommand, onJump, insertReg
         <span className="note-controls-divider" aria-hidden="true" />
         {showSplitButton && <button className={'workspace-icon-action' + (split ? ' active' : '')} aria-label="左右分屏笔记" aria-pressed={split} title={split ? '恢复单栏（保留全部标签）' : '在右侧打开当前笔记'} onClick={onSplit}><Columns2 size={17}/></button>}</>}/>
     {!doc && <div className="empty-tab-actions">
-      {liquidGlass && !reducedTransparency ? (
-        <>
-          <GlassButton material="clear" size="sm" pull={!reducedMotion} onClick={onOpen}>打开笔记</GlassButton>
-          <GlassButton material="tinted" size="sm" pull={!reducedMotion} className={`text-white ${liquidDark ? '!bg-[#c94c3a]' : '!bg-[#b83728]'}`} onClick={onNew}>新建笔记</GlassButton>
-        </>
-      ) : (
-        <><button onClick={onOpen}>打开笔记</button><button onClick={onNew}>新建笔记</button></>
-      )}
+      <button onClick={onOpen}>打开笔记</button><button onClick={onNew}>新建笔记</button>
     </div>}
     <ContextMenu open={!!(selected && menu)} x={menu?.x ?? 0} y={menu?.y ?? 0} returnFocus={menu?.trigger} label="标签操作" onClose={() => setMenu(null)}>
       {selected && menu && selected.document && <button role="menuitem" onClick={() => { setMenu(null); onRight(selected.document!.note.path); }}>在右侧打开</button>}

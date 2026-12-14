@@ -1,5 +1,5 @@
-export type ThemeName = 'constructivist' | 'constructivist-paper' | 'constructivist-dark' | 'liquid-glass-light' | 'liquid-glass-dark';
-export type ThemePreference = ThemeName | 'system' | 'liquid-glass-system';
+export type ThemeName = 'constructivist' | 'constructivist-paper' | 'constructivist-dark';
+export type ThemePreference = ThemeName | 'system';
 export interface SystemThemePair {
   light?: ThemeName | null;
   dark?: ThemeName | null;
@@ -14,7 +14,6 @@ export type ThemeColor = 'accent' | 'accent-hover' | 'accent-soft' | 'accent-sof
 export const THEMES: Readonly<Record<ThemeName, { readonly colorScheme: 'light' | 'dark'; readonly colors: Readonly<Record<ThemeColor, string>> }>>;
 export const LIGHT_THEMES: readonly ThemeName[];
 export const DARK_THEMES: readonly ThemeName[];
-export function isLiquidGlassTheme(theme: ThemeName | string): boolean;
 export function isSystemThemePreference(preference: ThemePreference | string): boolean;
 export function parseSystemThemeChoice(saved: unknown, scheme: 'light' | 'dark'): ThemeName | null;
 export function resolveSystemThemePair(preference: ThemePreference | string, overrides?: SystemThemePair | null): { light: ThemeName; dark: ThemeName };

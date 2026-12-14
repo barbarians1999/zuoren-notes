@@ -2402,13 +2402,9 @@ body.is-file-dragging, body.is-file-dragging * { cursor: grabbing !important; us
 /* Only the page raster is recolored; selection/search/annotation layers keep
    their semantic colors. Scanned images are dimmed, never inverted. */
 .app[data-theme="constructivist-dark"] .pdf-page-slot,
-.app[data-theme="constructivist-dark"] .canvas-holder,
-.app[data-theme="liquid-glass-dark"] .pdf-page-slot,
-.app[data-theme="liquid-glass-dark"] .canvas-holder { background: #1b1c20; }
+.app[data-theme="constructivist-dark"] .canvas-holder { background: #1b1c20; }
 .app[data-theme="constructivist-dark"] .pdf-saved-highlight,
-.app[data-theme="constructivist-dark"] .pdf-search-hit,
-.app[data-theme="liquid-glass-dark"] .pdf-saved-highlight,
-.app[data-theme="liquid-glass-dark"] .pdf-search-hit { mix-blend-mode: screen; }
+.app[data-theme="constructivist-dark"] .pdf-search-hit { mix-blend-mode: screen; }
 
 @container (max-width: 680px) {
   .pdf-find-progress { display: none; }

@@ -172,6 +172,7 @@ test('production UI opens original files, autosaves, searches, annotates and ret
   await page.getByLabel('新笔记名称').press('Enter');
   await page.locator('.document-tab').filter({ hasText: '现场笔记.md' }).waitFor();
   await fs.access(path.join(fixtureRoot, '现场笔记.md'));
+  assert.equal(await fs.readFile(path.join(fixtureRoot, '现场笔记.md'), 'utf8'), '');
   await page.locator('.file-row').filter({ hasText: '研究笔记.md' }).click({ button: 'right' });
   const contextMenu = page.getByRole('menu');
   await contextMenu.waitFor();

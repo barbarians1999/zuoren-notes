@@ -116,7 +116,7 @@ test('per-pane tabs keep history, shared saves, focus, drag, blanks and restart 
     await left().getByRole('button', { name: '新建空白标签', exact: true }).click(); await left().getByRole('button', { name: '新建笔记', exact: true }).click();
     await page.getByRole('textbox', { name: '新笔记名称', exact: true }).fill('new-tab.md'); await page.getByRole('textbox', { name: '新笔记名称', exact: true }).press('Enter');
     await tab(left(),'new-tab.md').waitFor(); assert.equal(await left().getByRole('tab', { name: '新标签', exact: true }).count(),0);
-    assert.match(await fs.readFile(path.join(workspace.fixture,'new-tab.md'),'utf8'), /新笔记/);
+    assert.equal(await fs.readFile(path.join(workspace.fixture,'new-tab.md'),'utf8'), '');
   });
   await t.test('positions, modes and groups persist; only two editors remain mounted', async () => {
     await tab(left(),'a.md').click(); await editor(left()).click(); await page.keyboard.press('Control+End');

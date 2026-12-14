@@ -20,11 +20,9 @@ import { createPortal } from 'react-dom';
 import { ContextMenu } from '../ui/overlays';
 import { taskToggleChange } from './markdownTasks';
 import { cancelSourceOutlineMotion, OutlineScrollMotion, outlineTargetTop, scrollSourceOutline, sourceOutlineScrolling } from './outlineScrollMotion';
-import { LiquidGlassSurface, useLiquidGlass } from '../ui/liquidGlass';
 export function NotePane({ paneId, onActivate, findCommand, note, text, mode, setMode, onSave, onJump, revision, label, caption, scrollMemory, onScrollMemory, excerptRegister, hidden, sharedDocument, tab, unifiedHeader, headerTarget, headerControls }: { paneId: FindCommand['pane']; onActivate: (pane: FindCommand['pane']) => void; findCommand: FindCommand | null; note: NoteRead | null; text: string; mode: NoteMode; setMode: (mode: NoteMode) => void; onSave: () => void; onJump: (anchor: ReaderAnchor, fromNotePath?: string) => void; revision: number; label?: string; caption?: React.ReactNode; scrollMemory: MarkdownScrollMemory[]; onScrollMemory: (entry: MarkdownScrollMemory) => void; excerptRegister?: React.MutableRefObject<(block: string) => boolean>; hidden?: boolean; sharedDocument: NoteDocument | null; tab: NoteViewState | null; unifiedHeader?: boolean; headerTarget?: HTMLElement | null; headerControls?: React.ReactNode }) {
   const [outline, setOutline] = useState(false);
   const reducedMotion = useContext(ReducedMotionContext);
-  const { active: liquidGlass } = useLiquidGlass();
   const [activeHeading, setActiveHeading] = useState<number | null>(null);
   const [findOpen, setFindOpen] = useState(false);
   const [replaceOpen, setReplaceOpen] = useState(false);
@@ -726,8 +724,7 @@ export function NotePane({ paneId, onActivate, findCommand, note, text, mode, se
       }} onToggleMode={() => switchMode(mode === 'preview' ? 'edit' : 'preview')} onToggleOutline={() => setOutline(value => !value)} compact={unifiedHeader} enabled={!!note} controls={headerControls}/>;
       return unifiedHeader ? headerTarget && createPortal(<div data-note-controls={paneId}>{header}</div>, headerTarget) : header;
     })()}
-    {findMotion.present && <div ref={findMotion.ref as React.RefObject<HTMLDivElement | null>} data-glass-host={liquidGlass ? '' : undefined} className="find-bar" role="search" aria-label={`查找当前${paneId === 'primary' ? '左' : '右'}栏笔记`} aria-hidden={!findOpen}>
-      <LiquidGlassSurface variant="popover" blur={10} />
+    {findMotion.present && <div ref={findMotion.ref as React.RefObject<HTMLDivElement | null>} className="find-bar" role="search" aria-label={`查找当前${paneId === 'primary' ? '左' : '右'}栏笔记`} aria-hidden={!findOpen}>
       <div className="search find-search"><Search size={16} aria-hidden="true"/><input ref={findInput} aria-label="查找文本" placeholder="查找" value={findText} onChange={event => { setFindText(event.target.value); setCurrentIndex(0); setFindJumpSeq(seq => seq + 1); }} onKeyDown={onFindKeyDown}/></div>
       <button type="button" className="find-replace-toggle" aria-label={replaceOpen ? '收起替换' : '展开替换'} title={replaceOpen ? '收起替换' : '展开替换'} aria-expanded={replaceOpen} onClick={toggleReplace}><span aria-hidden="true">替</span></button>
       {replaceOpen && <div className="search find-search find-replace-field"><input ref={replaceInput} aria-label="替换为" placeholder="替换为" value={replaceText} onChange={event => setReplaceText(event.target.value)} onKeyDown={onReplaceKeyDown}/></div>}
@@ -769,8 +766,7 @@ export function NotePane({ paneId, onActivate, findCommand, note, text, mode, se
       <button role="menuitem" disabled={!clipboardMenu?.selected || sharedDocument?.editingBlocked()} onClick={() => runClipboard('cut')}>剪切</button>
       <button role="menuitem" disabled={sharedDocument?.editingBlocked()} onClick={() => runClipboard('paste')}>粘贴</button>
     </ContextMenu>
-    {selectionMotion.present && lastSelectionToolbar.current && <div ref={selectionMotion.ref as React.RefObject<HTMLDivElement | null>} data-glass-host={liquidGlass ? '' : undefined} className="selection-toolbar" role="toolbar" aria-label="选中文本格式" style={{ left: lastSelectionToolbar.current.left, top: lastSelectionToolbar.current.top }} aria-hidden={!selectionToolbar || !!clipboardMenu} onPointerDown={event => event.preventDefault()}>
-      <LiquidGlassSurface variant="popover" blur={10} />
+    {selectionMotion.present && lastSelectionToolbar.current && <div ref={selectionMotion.ref as React.RefObject<HTMLDivElement | null>} className="selection-toolbar" role="toolbar" aria-label="选中文本格式" style={{ left: lastSelectionToolbar.current.left, top: lastSelectionToolbar.current.top }} aria-hidden={!selectionToolbar || !!clipboardMenu} onPointerDown={event => event.preventDefault()}>
       <button title="复制（Ctrl+C）" onClick={() => runClipboard('copy')}>复制</button>
       <button title="剪切（Ctrl+X）" disabled={sharedDocument?.editingBlocked()} onClick={() => runClipboard('cut')}>剪切</button>
       <span className="format-divider" aria-hidden="true" />
@@ -791,6 +787,6 @@ export function NotePane({ paneId, onActivate, findCommand, note, text, mode, se
       <button title="撤销（Ctrl+Z）" onClick={runUndo}>撤销</button>
       <button title="重做（Ctrl+Y）" onClick={runRedo}>重做</button>
     </div>}
-    {note && <footer data-glass-host={liquidGlass ? '' : undefined} className="note-foot" aria-label="字数统计" aria-live="polite"><LiquidGlassSurface variant="dock" /><span className="word-stats"><span>{totalUnits === undefined ? '全文统计中…' : `全文 ${totalUnits.toLocaleString('zh-CN')} 字`}</span><span>本段 {paragraphUnits.toLocaleString('zh-CN')} 字</span><span className={selectedUnits ? 'has-selection' : ''}>已选 {selectedUnits.toLocaleString('zh-CN')} 字</span></span></footer>}
+    {note && <footer className="note-foot" aria-label="字数统计" aria-live="polite"><span className="word-stats"><span>{totalUnits === undefined ? '全文统计中…' : `全文 ${totalUnits.toLocaleString('zh-CN')} 字`}</span><span>本段 {paragraphUnits.toLocaleString('zh-CN')} 字</span><span className={selectedUnits ? 'has-selection' : ''}>已选 {selectedUnits.toLocaleString('zh-CN')} 字</span></span></footer>}
   </section>;
 }
